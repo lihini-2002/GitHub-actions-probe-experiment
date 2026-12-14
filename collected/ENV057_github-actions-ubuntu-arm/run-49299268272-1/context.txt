@@ -1,0 +1,8 @@
+Native runner probe
+Environment ID: ENV057
+Environment name: github-actions-ubuntu-arm
+Runner label: ubuntu-24.04-arm
+Timestamp: 2026-12-14T13:38:43Z
+Runner OS: Linux / arch: ARM64 / env: github-hosted
+GitHub run ID: 49299268272 attempt: 1
+Node: v22.23.5  npm: 10.9.9
