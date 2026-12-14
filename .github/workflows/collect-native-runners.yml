@@ -2,7 +2,8 @@ name: Collect - Native Runners (Win/macOS/Linux-ARM)
 
 # ENV054/055/056/057: GitHub-hosted runner OS & architecture diversity.
 # Artifact download is blocked for the collecting agent, so each job commits its
-# trace to a unique branch  data/<run_id>-<env_id>  that the agent pulls over git.
+# trace into  collected/<env>/run-<run_id>-<attempt>/  on main (unique path per job),
+# pushing with a fetch/rebase/retry loop to tolerate concurrent matrix jobs.
 # One dispatch = one trace per runner.
 
 on:
@@ -29,6 +30,8 @@ jobs:
       EXPERIMENT_RUNNER: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -67,20 +70,25 @@ jobs:
         run: |
           ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no install-*.json on ${{ matrix.runner }}"; exit 1; }
 
-      - name: Commit trace to a unique data branch
+      - name: Commit trace to collected/ on main (rebase-retry)
         if: always()
         shell: bash
         run: |
           set -e
           ls collected-results/install-*.json >/dev/null 2>&1 || { echo "no trace to commit"; exit 0; }
-          BRANCH="data/${GITHUB_RUN_ID}-${EXPERIMENT_ENV_ID}-${GITHUB_RUN_ATTEMPT}"
           DEST="collected/${EXPERIMENT_ENV_ID}_${EXPERIMENT_ENV_NAME}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
           git config user.name "probe-collector[bot]"
           git config user.email "probe-collector@users.noreply.github.com"
           mkdir -p "$DEST"
-          cp collected-results/* "$DEST/"
-          git checkout -b "$BRANCH"
+          cp collected-results/install-*.json "$DEST/"
+          cp collected-results/context.txt "$DEST/" 2>/dev/null || true
           git add "$DEST"
           git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
-          git push origin "$BRANCH"
-          echo "pushed $BRANCH"
+          for i in $(seq 1 8); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
+              echo "pushed to main (attempt $i)"; exit 0
+            fi
+            echo "push contention, retry $i"; sleep $((RANDOM % 6 + 2))
+          done
+          echo "::error::could not push trace to main after retries"; exit 1

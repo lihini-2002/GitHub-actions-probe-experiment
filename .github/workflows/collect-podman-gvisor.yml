@@ -2,7 +2,8 @@ name: Collect - Podman & gVisor Controls
 
 # ENV037: rootless Podman developer container (negative control for userns/rootless).
 # ENV043: legitimate gVisor project container via runsc (gVisor != analysis control).
-# Both on an ubuntu-24.04 GitHub runner; each commits to a unique data/ branch.
+# Both on an ubuntu-24.04 GitHub runner; each commits its trace into
+# collected/<env>/run-<run_id>-<attempt>/ on main with a fetch/rebase/retry loop.
 
 on:
   workflow_dispatch:
@@ -26,6 +27,8 @@ jobs:
       EXPERIMENT_ENV_NAME: rootless-podman-container
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Run probe in a rootless Podman container
         shell: bash
         run: |
@@ -40,20 +43,26 @@ jobs:
           mkdir -p collected-results
           cp pout/install-*.json collected-results/ 2>/dev/null || true
           ls -lah pout collected-results
-      - name: Verify and commit
+      - name: Verify and commit to main (rebase-retry)
         if: always()
         shell: bash
         run: |
           set -e
           ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no podman trace"; exit 1; }
-          BRANCH="data/${GITHUB_RUN_ID}-${EXPERIMENT_ENV_ID}-${GITHUB_RUN_ATTEMPT}"
           DEST="collected/${EXPERIMENT_ENV_ID}_${EXPERIMENT_ENV_NAME}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
           git config user.name "probe-collector[bot]"
           git config user.email "probe-collector@users.noreply.github.com"
           mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
-          git checkout -b "$BRANCH"; git add "$DEST"
+          git add "$DEST"
           git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
-          git push origin "$BRANCH"; echo "pushed $BRANCH"
+          for i in $(seq 1 8); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
+              echo "pushed to main (attempt $i)"; exit 0
+            fi
+            echo "push contention, retry $i"; sleep $((RANDOM % 6 + 2))
+          done
+          echo "::error::could not push trace to main after retries"; exit 1
 
   gvisor:
     name: ENV043 legitimate-gvisor
@@ -64,6 +73,8 @@ jobs:
       EXPERIMENT_ENV_NAME: legitimate-gvisor-container
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install gVisor (runsc) and register docker runtime
         shell: bash
         run: |
@@ -92,17 +103,23 @@ jobs:
           sudo cp pout/install-*.json collected-results/ 2>/dev/null || true
           sudo chown -R "$(id -un):$(id -gn)" collected-results pout 2>/dev/null || true
           ls -lah pout collected-results
-      - name: Verify and commit
+      - name: Verify and commit to main (rebase-retry)
         if: always()
         shell: bash
         run: |
           set -e
           ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no gVisor trace"; exit 1; }
-          BRANCH="data/${GITHUB_RUN_ID}-${EXPERIMENT_ENV_ID}-${GITHUB_RUN_ATTEMPT}"
           DEST="collected/${EXPERIMENT_ENV_ID}_${EXPERIMENT_ENV_NAME}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
           git config user.name "probe-collector[bot]"
           git config user.email "probe-collector@users.noreply.github.com"
           mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
-          git checkout -b "$BRANCH"; git add "$DEST"
+          git add "$DEST"
           git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
-          git push origin "$BRANCH"; echo "pushed $BRANCH"
+          for i in $(seq 1 8); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
+              echo "pushed to main (attempt $i)"; exit 0
+            fi
+            echo "push contention, retry $i"; sleep $((RANDOM % 6 + 2))
+          done
+          echo "::error::could not push trace to main after retries"; exit 1
