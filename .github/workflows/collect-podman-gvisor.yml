@@ -6,6 +6,12 @@ name: Collect - Podman & gVisor Controls
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Which control to run"
+        type: choice
+        default: both
+        options: [both, podman, gvisor]
 
 permissions:
   contents: write
@@ -13,6 +19,7 @@ permissions:
 jobs:
   podman:
     name: ENV037 rootless-podman
+    if: ${{ inputs.target == 'both' || inputs.target == 'podman' }}
     runs-on: ubuntu-24.04
     env:
       EXPERIMENT_ENV_ID: ENV037
@@ -50,6 +57,7 @@ jobs:
 
   gvisor:
     name: ENV043 legitimate-gvisor
+    if: ${{ inputs.target == 'both' || inputs.target == 'gvisor' }}
     runs-on: ubuntu-24.04
     env:
       EXPERIMENT_ENV_ID: ENV043
@@ -80,7 +88,9 @@ jobs:
             node:22-bookworm \
             bash -c "mkdir -p /tmp/app && cp -r /src/. /tmp/app && cd /tmp/app && npm ci"
           mkdir -p collected-results
-          cp pout/install-*.json collected-results/ 2>/dev/null || true
+          # Under gVisor the container runs as real root, so the host files are root:root 0600.
+          sudo cp pout/install-*.json collected-results/ 2>/dev/null || true
+          sudo chown -R "$(id -un):$(id -gn)" collected-results pout 2>/dev/null || true
           ls -lah pout collected-results
       - name: Verify and commit
         if: always()
