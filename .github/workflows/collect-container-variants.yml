@@ -1,0 +1,120 @@
+name: Collect - Container Variants (Debian/slim/Alpine/build-stage)
+
+# ENV031/032/033: probe runs natively inside official Node container images.
+# ENV035: probe runs during a docker image build (build-stage install).
+# Host substrate is an ubuntu-24.04 GitHub runner; traces are labeled accordingly.
+# Each job commits its trace to a unique  data/<run_id>-<env_id>  branch.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  in-container:
+    name: ${{ matrix.env_id }} ${{ matrix.env_name }}
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { env_id: ENV031, env_name: docker-node-debian, image: "node:22-bookworm",      prepare: "apt-get update && apt-get install -y git ca-certificates" }
+          - { env_id: ENV032, env_name: docker-node-slim,   image: "node:22-bookworm-slim", prepare: "apt-get update && apt-get install -y git ca-certificates" }
+          - { env_id: ENV033, env_name: docker-node-alpine, image: "node:22-alpine",        prepare: "apk add --no-cache git bash ca-certificates" }
+    env:
+      EXPERIMENT_ENV_ID: ${{ matrix.env_id }}
+      EXPERIMENT_ENV_NAME: ${{ matrix.env_name }}
+      EXPERIMENT_CONTAINER_IMAGE: ${{ matrix.image }}
+    steps:
+      - name: Prepare container (install git)
+        shell: sh
+        run: ${{ matrix.prepare }}
+
+      - uses: actions/checkout@v4
+
+      - name: Record metadata
+        shell: bash
+        run: |
+          mkdir -p experiment-metadata
+          {
+            echo "Container variant probe"
+            echo "Environment ID: $EXPERIMENT_ENV_ID / name: $EXPERIMENT_ENV_NAME"
+            echo "Container image: $EXPERIMENT_CONTAINER_IMAGE"
+            echo "Host runner: ubuntu-24.04 (GitHub-hosted)"
+            echo "Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Node: $(node --version)  npm: $(npm --version)"
+          } > experiment-metadata/context.txt
+          cat experiment-metadata/context.txt
+
+      - name: Install dependencies (runs postinstall probe)
+        run: npm ci
+
+      - name: Collect, verify, commit
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          mkdir -p collected-results
+          find . -type f -name "install-*.json" -not -path "./collected/*" -exec cp {} collected-results/ \;
+          cp experiment-metadata/context.txt collected-results/ 2>/dev/null || true
+          ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no trace in $EXPERIMENT_ENV_ID"; exit 1; }
+          BRANCH="data/${GITHUB_RUN_ID}-${EXPERIMENT_ENV_ID}-${GITHUB_RUN_ATTEMPT}"
+          DEST="collected/${EXPERIMENT_ENV_ID}_${EXPERIMENT_ENV_NAME}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"; cp collected-results/* "$DEST/"
+          git checkout -b "$BRANCH"
+          git add "$DEST"
+          git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
+          git push origin "$BRANCH"
+          echo "pushed $BRANCH"
+
+  build-stage:
+    name: ENV035 docker-build-stage
+    runs-on: ubuntu-24.04
+    env:
+      EXPERIMENT_ENV_ID: ENV035
+      EXPERIMENT_ENV_NAME: docker-build-stage
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image so probe runs during build, then extract trace
+        shell: bash
+        run: |
+          set -e
+          cat > Dockerfile.probe <<'DOCKER'
+          FROM node:22-bookworm
+          WORKDIR /app
+          ENV NPM_PROBE_OUTPUT_DIR=/probe-out
+          RUN mkdir -p /probe-out
+          COPY package.json package-lock.json ./
+          COPY packages ./packages
+          RUN npm ci
+          DOCKER
+          docker build -f Dockerfile.probe -t probe-build-stage .
+          cid=$(docker create probe-build-stage)
+          mkdir -p collected-results
+          docker cp "$cid":/probe-out/. collected-results/ || true
+          docker rm "$cid" >/dev/null
+          ls -lah collected-results
+
+      - name: Verify and commit
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no build-stage trace"; exit 1; }
+          BRANCH="data/${GITHUB_RUN_ID}-${EXPERIMENT_ENV_ID}-${GITHUB_RUN_ATTEMPT}"
+          DEST="collected/${EXPERIMENT_ENV_ID}_${EXPERIMENT_ENV_NAME}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
+          git checkout -b "$BRANCH"
+          git add "$DEST"
+          git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
+          git push origin "$BRANCH"
+          echo "pushed $BRANCH"

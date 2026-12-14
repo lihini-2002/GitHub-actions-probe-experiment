@@ -1,0 +1,96 @@
+name: Collect - Podman & gVisor Controls
+
+# ENV037: rootless Podman developer container (negative control for userns/rootless).
+# ENV043: legitimate gVisor project container via runsc (gVisor != analysis control).
+# Both on an ubuntu-24.04 GitHub runner; each commits to a unique data/ branch.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  podman:
+    name: ENV037 rootless-podman
+    runs-on: ubuntu-24.04
+    env:
+      EXPERIMENT_ENV_ID: ENV037
+      EXPERIMENT_ENV_NAME: rootless-podman-container
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run probe in a rootless Podman container
+        shell: bash
+        run: |
+          set -e
+          podman --version
+          podman run --name probe37 \
+            -e NPM_PROBE_OUTPUT_DIR=/pout \
+            -v "$PWD":/src:ro -w /tmp/app \
+            node:22-bookworm \
+            bash -c "mkdir -p /tmp/app /pout && cp -r /src/. /tmp/app && npm ci"
+          mkdir -p collected-results
+          podman cp probe37:/pout/. collected-results/
+          podman rm probe37 >/dev/null 2>&1 || true
+          ls -lah collected-results
+      - name: Verify and commit
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no podman trace"; exit 1; }
+          BRANCH="data/${GITHUB_RUN_ID}-${EXPERIMENT_ENV_ID}-${GITHUB_RUN_ATTEMPT}"
+          DEST="collected/${EXPERIMENT_ENV_ID}_${EXPERIMENT_ENV_NAME}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
+          git checkout -b "$BRANCH"; git add "$DEST"
+          git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
+          git push origin "$BRANCH"; echo "pushed $BRANCH"
+
+  gvisor:
+    name: ENV043 legitimate-gvisor
+    runs-on: ubuntu-24.04
+    env:
+      EXPERIMENT_ENV_ID: ENV043
+      EXPERIMENT_ENV_NAME: legitimate-gvisor-container
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install gVisor (runsc) and register docker runtime
+        shell: bash
+        run: |
+          set -e
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          sudo runsc install
+          sudo systemctl reload docker
+          runsc --version
+      - name: Run probe under gVisor
+        shell: bash
+        run: |
+          set -e
+          docker run --runtime=runsc --name probe43 \
+            -e NPM_PROBE_OUTPUT_DIR=/pout \
+            -v "$PWD":/src:ro -w /tmp/app \
+            node:22-bookworm \
+            bash -c "mkdir -p /tmp/app /pout && cp -r /src/. /tmp/app && npm ci"
+          mkdir -p collected-results
+          docker cp probe43:/pout/. collected-results/
+          docker rm probe43 >/dev/null 2>&1 || true
+          ls -lah collected-results
+      - name: Verify and commit
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no gVisor trace"; exit 1; }
+          BRANCH="data/${GITHUB_RUN_ID}-${EXPERIMENT_ENV_ID}-${GITHUB_RUN_ATTEMPT}"
+          DEST="collected/${EXPERIMENT_ENV_ID}_${EXPERIMENT_ENV_NAME}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
+          git checkout -b "$BRANCH"; git add "$DEST"
+          git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
+          git push origin "$BRANCH"; echo "pushed $BRANCH"
