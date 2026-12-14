@@ -24,15 +24,15 @@ jobs:
         run: |
           set -e
           podman --version
-          podman run --name probe37 \
+          mkdir -p pout && chmod 777 pout
+          podman run --rm \
             -e NPM_PROBE_OUTPUT_DIR=/pout \
-            -v "$PWD":/src:ro -w /tmp/app \
+            -v "$PWD":/src:ro -v "$PWD/pout":/pout:Z \
             node:22-bookworm \
-            bash -c "mkdir -p /tmp/app /pout && cp -r /src/. /tmp/app && npm ci"
+            bash -c "mkdir -p /tmp/app && cp -r /src/. /tmp/app && cd /tmp/app && npm ci"
           mkdir -p collected-results
-          podman cp probe37:/pout/. collected-results/
-          podman rm probe37 >/dev/null 2>&1 || true
-          ls -lah collected-results
+          cp pout/install-*.json collected-results/ 2>/dev/null || true
+          ls -lah pout collected-results
       - name: Verify and commit
         if: always()
         shell: bash
@@ -71,15 +71,17 @@ jobs:
         shell: bash
         run: |
           set -e
-          docker run --runtime=runsc --name probe43 \
+          # gVisor discards its sandbox filesystem on exit, so write the trace to a
+          # host bind-mount (via the gofer) rather than relying on docker cp afterwards.
+          mkdir -p pout && chmod 777 pout
+          docker run --rm --runtime=runsc \
             -e NPM_PROBE_OUTPUT_DIR=/pout \
-            -v "$PWD":/src:ro -w /tmp/app \
+            -v "$PWD":/src:ro -v "$PWD/pout":/pout \
             node:22-bookworm \
-            bash -c "mkdir -p /tmp/app /pout && cp -r /src/. /tmp/app && npm ci"
+            bash -c "mkdir -p /tmp/app && cp -r /src/. /tmp/app && cd /tmp/app && npm ci"
           mkdir -p collected-results
-          docker cp probe43:/pout/. collected-results/
-          docker rm probe43 >/dev/null 2>&1 || true
-          ls -lah collected-results
+          cp pout/install-*.json collected-results/ 2>/dev/null || true
+          ls -lah pout collected-results
       - name: Verify and commit
         if: always()
         shell: bash
