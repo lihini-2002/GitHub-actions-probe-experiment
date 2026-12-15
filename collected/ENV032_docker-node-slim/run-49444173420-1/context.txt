@@ -1,0 +1,6 @@
+Container variant probe
+Environment ID: ENV032 / name: docker-node-slim
+Container image: node:22-bookworm-slim
+Host runner: ubuntu-24.04 (GitHub-hosted)
+Timestamp: 2026-12-15T02:09:28Z
+Node: v22.24.0  npm: 10.9.9
