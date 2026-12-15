@@ -1,0 +1,988 @@
+{
+  "schemaVersion": 3,
+  "runId": "3e29b1eb-ffac-449b-8f5a-d169934e96ef",
+  "collectedAt": "2026-12-15T01:53:31.810Z",
+  "properties": {
+    "Operating system family": {
+      "value": "Linux",
+      "status": "ok"
+    },
+    "Operating system distribution identifier": {
+      "value": "debian",
+      "status": "ok"
+    },
+    "Operating system distribution version": {
+      "value": "12",
+      "status": "ok"
+    },
+    "Operating system distribution family": {
+      "value": null,
+      "status": "absent"
+    },
+    "Kernel release": {
+      "value": "7.0.0-1018-aws",
+      "status": "ok"
+    },
+    "Kernel version string": {
+      "value": "#19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026",
+      "status": "ok"
+    },
+    "Machine architecture": {
+      "value": "x86_64",
+      "status": "ok"
+    },
+    "Node.js process architecture": {
+      "value": "x64",
+      "status": "ok"
+    },
+    "System byte order": {
+      "value": "LE",
+      "status": "ok"
+    },
+    "Operating system uptime in seconds": {
+      "value": 583.58,
+      "status": "ok"
+    },
+    "CPU vendor": {
+      "value": [
+        "Intel"
+      ],
+      "status": "ok"
+    },
+    "CPU model": {
+      "value": [
+        "Intel(R) Xeon(R) 6975P-C"
+      ],
+      "status": "ok"
+    },
+    "Reported logical CPU count": {
+      "value": 4,
+      "status": "ok"
+    },
+    "Physical CPU core count when exposed": {
+      "value": 2,
+      "status": "ok"
+    },
+    "Process-available parallelism": {
+      "value": 4,
+      "status": "ok"
+    },
+    "CPU affinity mask": {
+      "value": "0-3",
+      "status": "ok"
+    },
+    "CPU nominal clock speed": {
+      "value": null,
+      "status": "absent"
+    },
+    "CPU hypervisor flag presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "CPU instruction-set flags": {
+      "value": [
+        "3dnowprefetch",
+        "abm",
+        "adx",
+        "aes",
+        "amx_bf16",
+        "amx_int8",
+        "amx_tile",
+        "aperfmperf",
+        "apic",
+        "arat",
+        "arch_capabilities",
+        "arch_perfmon",
+        "avx",
+        "avx2",
+        "avx512_bf16",
+        "avx512_bitalg",
+        "avx512_fp16",
+        "avx512_vbmi2",
+        "avx512_vnni",
+        "avx512_vpopcntdq",
+        "avx512bw",
+        "avx512cd",
+        "avx512dq",
+        "avx512f",
+        "avx512ifma",
+        "avx512vbmi",
+        "avx512vl",
+        "avx_vnni",
+        "bmi1",
+        "bmi2",
+        "bus_lock_detect",
+        "cldemote",
+        "clflush",
+        "clflushopt",
+        "clwb",
+        "cmov",
+        "constant_tsc",
+        "cpuid",
+        "cpuid_fault",
+        "cx16",
+        "cx8",
+        "de",
+        "ept",
+        "ept_ad",
+        "erms",
+        "f16c",
+        "flexpriority",
+        "flush_l1d",
+        "fma",
+        "fpu",
+        "fsgsbase",
+        "fxsr",
+        "gfni",
+        "ht",
+        "hypervisor",
+        "ibpb",
+        "ibrs",
+        "ibrs_enhanced",
+        "ida",
+        "invpcid",
+        "lahf_lm",
+        "lm",
+        "mca",
+        "mce",
+        "md_clear",
+        "mmx",
+        "monitor",
+        "movbe",
+        "movdir64b",
+        "movdiri",
+        "msr",
+        "mtrr",
+        "nonstop_tsc",
+        "nopl",
+        "nx",
+        "ospke",
+        "pae",
+        "pat",
+        "pcid",
+        "pclmulqdq",
+        "pdcm",
+        "pdpe1gb",
+        "pge",
+        "pku",
+        "pni",
+        "popcnt",
+        "pse",
+        "pse36",
+        "rdpid",
+        "rdrand",
+        "rdseed",
+        "rdtscp",
+        "rep_good",
+        "sep",
+        "serialize",
+        "sha_ni",
+        "smap",
+        "smep",
+        "ss",
+        "ssbd",
+        "sse",
+        "sse2",
+        "sse4_1",
+        "sse4_2",
+        "ssse3",
+        "stibp",
+        "syscall",
+        "tme",
+        "tpr_shadow",
+        "tsc",
+        "tsc_adjust",
+        "tsc_deadline_timer",
+        "tsc_known_freq",
+        "umip",
+        "vaes",
+        "vme",
+        "vmx",
+        "vnmi",
+        "vpclmulqdq",
+        "vpid",
+        "waitpkg",
+        "wbnoinvd",
+        "x2apic",
+        "xgetbv1",
+        "xsave",
+        "xsavec",
+        "xsaveopt",
+        "xsaves",
+        "xtopology"
+      ],
+      "status": "ok"
+    },
+    "Total host-visible memory bytes": {
+      "value": 16464273408,
+      "status": "ok"
+    },
+    "Available host-visible memory bytes": {
+      "value": 15234453504,
+      "status": "ok"
+    },
+    "Total swap bytes": {
+      "value": 3221221376,
+      "status": "ok"
+    },
+    "Available swap bytes": {
+      "value": 3221221376,
+      "status": "ok"
+    },
+    "Cgroup CPU quota": {
+      "value": "unlimited",
+      "status": "ok"
+    },
+    "Cgroup CPU quota period": {
+      "value": 100000,
+      "status": "ok"
+    },
+    "Cgroup effective CPU set": {
+      "value": "0-3",
+      "status": "ok"
+    },
+    "Cgroup memory limit bytes": {
+      "value": "unlimited",
+      "status": "ok"
+    },
+    "Cgroup current memory usage bytes": {
+      "value": 99229696,
+      "status": "ok"
+    },
+    "Cgroup process-count limit": {
+      "value": 16666,
+      "status": "ok"
+    },
+    "Cgroup current process count": {
+      "value": 13,
+      "status": "ok"
+    },
+    "Process open-file soft limit": {
+      "value": 65536,
+      "status": "ok"
+    },
+    "Process open-file hard limit": {
+      "value": 65536,
+      "status": "ok"
+    },
+    "Process address-space limit": {
+      "value": "unlimited",
+      "status": "ok"
+    },
+    "Process stack-size limit": {
+      "value": 16777216,
+      "status": "ok"
+    },
+    "Username length": {
+      "value": 4,
+      "status": "ok"
+    },
+    "Username generic-account pattern": {
+      "value": true,
+      "status": "ok"
+    },
+    "Hostname length": {
+      "value": 12,
+      "status": "ok"
+    },
+    "Hostname character-pattern class": {
+      "value": "hexadecimal",
+      "status": "ok"
+    },
+    "Hostname container-like pattern": {
+      "value": true,
+      "status": "ok"
+    },
+    "Effective user ID": {
+      "value": 0,
+      "status": "ok"
+    },
+    "Effective group ID": {
+      "value": 0,
+      "status": "ok"
+    },
+    "Supplementary group count": {
+      "value": 1,
+      "status": "ok"
+    },
+    "Effective root status": {
+      "value": true,
+      "status": "ok"
+    },
+    "Windows process elevation status": {
+      "value": null,
+      "status": "unsupported"
+    },
+    "Process umask": {
+      "value": "0022",
+      "status": "ok"
+    },
+    "Login-shell executable basename": {
+      "value": null,
+      "status": "absent"
+    },
+    "Home-directory normalized path template": {
+      "value": "<posix-root>/<dir>/home",
+      "status": "ok"
+    },
+    "Working-directory normalized path template": {
+      "value": "<posix-root>/<dir>/<dir>/<dir>",
+      "status": "ok"
+    },
+    "Temporary-directory normalized path template": {
+      "value": "<posix-root>/tmp",
+      "status": "ok"
+    },
+    "Standard input terminal status": {
+      "value": false,
+      "status": "ok"
+    },
+    "Standard output terminal status": {
+      "value": false,
+      "status": "ok"
+    },
+    "Standard error terminal status": {
+      "value": false,
+      "status": "ok"
+    },
+    "Node.js version": {
+      "value": "22.24.0",
+      "status": "ok"
+    },
+    "V8 engine version": {
+      "value": "12.4.254.21-node.57",
+      "status": "ok"
+    },
+    "Node.js module ABI version": {
+      "value": "127",
+      "status": "ok"
+    },
+    "Node.js N-API version": {
+      "value": "10",
+      "status": "ok"
+    },
+    "Node.js libuv version": {
+      "value": "1.51.0",
+      "status": "ok"
+    },
+    "Node.js OpenSSL version": {
+      "value": "3.5.10",
+      "status": "ok"
+    },
+    "Node.js ICU version": {
+      "value": "78.3",
+      "status": "ok"
+    },
+    "Node.js executable normalized path template": {
+      "value": "<posix-root>/usr/local/<dir>/<dir>",
+      "status": "ok"
+    },
+    "Node.js inspector activation flag presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Node.js require-preload flag presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "NODE_OPTIONS variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "NODE_ENV value": {
+      "value": null,
+      "status": "absent"
+    },
+    "NODE_PATH variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Node.js module-search-path normalized templates": {
+      "value": [
+        "<posix-root>/<dir>/<dir>/<dir>/node_modules/<package>/<dir>/node_modules",
+        "<posix-root>/<dir>/<dir>/<dir>/node_modules/<package>/node_modules",
+        "<posix-root>/<dir>/<dir>/<dir>/node_modules",
+        "<posix-root>/<dir>/<dir>/node_modules",
+        "<posix-root>/<dir>/node_modules",
+        "<posix-root>/node_modules",
+        "<posix-root>/<dir>/home/<user>",
+        "<posix-root>/<dir>/home/<user>",
+        "<posix-root>/usr/local/<dir>/<dir>"
+      ],
+      "status": "ok"
+    },
+    "Package-manager identity": {
+      "value": null,
+      "status": "absent"
+    },
+    "Package-manager version": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm lifecycle event name": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm command name when exposed": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm global-install configuration": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm omit configuration": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm script-shell normalized path template": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm cache normalized path template": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm prefix normalized path template": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm user-config normalized path template": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm registry hostname class with user information removed": {
+      "value": null,
+      "status": "absent"
+    },
+    "npm user-agent normalized runtime components": {
+      "value": null,
+      "status": "absent"
+    },
+    "INIT_CWD normalized path template": {
+      "value": null,
+      "status": "absent"
+    },
+    "Lifecycle working-directory relation to INIT_CWD": {
+      "value": null,
+      "status": "absent"
+    },
+    "Package installation depth beneath node_modules": {
+      "value": 0,
+      "status": "ok"
+    },
+    "Ancestor project package-lock.json presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Ancestor project npm-shrinkwrap.json presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Ancestor project yarn.lock presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Ancestor project pnpm-lock.yaml presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Ancestor project package.json presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Ancestor project .git directory presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Ancestor project node_modules directory presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Ancestor project direct dependency count from package.json": {
+      "value": 1,
+      "status": "ok"
+    },
+    "Ancestor project development dependency count from package.json": {
+      "value": 0,
+      "status": "ok"
+    },
+    "Ancestor project workspace configuration presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Ancestor project .npmrc file presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "User .npmrc file presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "User npm cache directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "User npm cache bounded entry count": {
+      "value": null,
+      "status": "absent"
+    },
+    "User npm log directory bounded file count": {
+      "value": null,
+      "status": "absent"
+    },
+    "User yarn cache directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "User pnpm store directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Git executable availability": {
+      "value": true,
+      "status": "ok"
+    },
+    "Python executable availability": {
+      "value": true,
+      "status": "ok"
+    },
+    "Compiler executable availability": {
+      "value": true,
+      "status": "ok"
+    },
+    "Make executable availability": {
+      "value": true,
+      "status": "ok"
+    },
+    "Docker executable availability": {
+      "value": false,
+      "status": "ok"
+    },
+    "Environment-variable count": {
+      "value": 59,
+      "status": "ok"
+    },
+    "PATH entry count": {
+      "value": 6,
+      "status": "ok"
+    },
+    "PATH normalized directory categories": {
+      "value": [
+        "system_bin",
+        "system_bin",
+        "system_bin",
+        "system_bin",
+        "system_bin",
+        "system_bin"
+      ],
+      "status": "ok"
+    },
+    "PATH nonexistent-entry count": {
+      "value": 0,
+      "status": "ok"
+    },
+    "CI variable presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "GITHUB_ACTIONS variable presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "GITLAB_CI variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "JENKINS_URL variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "BUILDKITE variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "CIRCLECI variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "TF_BUILD variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "TEAMCITY_VERSION variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "CODEBUILD_BUILD_ID variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "BITBUCKET_BUILD_NUMBER variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "AWS_EXECUTION_ENV variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "KUBERNETES_SERVICE_HOST variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "SSH_AUTH_SOCK variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Docker marker-file presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Podman container marker-file presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Container environment-variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Cgroup version": {
+      "value": "v2",
+      "status": "ok"
+    },
+    "Cgroup controller list": {
+      "value": [
+        "cpu",
+        "cpuset",
+        "dmem",
+        "hugetlb",
+        "io",
+        "memory",
+        "misc",
+        "pids",
+        "rdma"
+      ],
+      "status": "ok"
+    },
+    "Cgroup path normalized template": {
+      "value": [
+        "/"
+      ],
+      "status": "ok"
+    },
+    "Visible namespace type list": {
+      "value": [
+        "cgroup",
+        "ipc",
+        "mnt",
+        "net",
+        "pid",
+        "time",
+        "user",
+        "uts"
+      ],
+      "status": "ok"
+    },
+    "PID namespace nesting depth when exposed": {
+      "value": 0,
+      "status": "ok"
+    },
+    "PID 1 executable basename": {
+      "value": "tail",
+      "status": "ok"
+    },
+    "Visible process count": {
+      "value": 3,
+      "status": "ok"
+    },
+    "Parent process executable basename": {
+      "value": "bash",
+      "status": "ok"
+    },
+    "Bounded ancestor-process executable basename sequence": {
+      "value": [
+        "bash"
+      ],
+      "status": "ok"
+    },
+    "Process executable allowlist matches for analysis tooling": {
+      "value": [],
+      "status": "ok"
+    },
+    "Own process tracer status": {
+      "value": false,
+      "status": "ok"
+    },
+    "Own process seccomp mode": {
+      "value": 2,
+      "status": "ok"
+    },
+    "Own process NoNewPrivs status": {
+      "value": false,
+      "status": "ok"
+    },
+    "Own process effective capability mask": {
+      "value": "00000000a80425fb",
+      "status": "ok"
+    },
+    "LD_PRELOAD variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "LD_AUDIT variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "DYLD_INSERT_LIBRARIES variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Working-filesystem type": {
+      "value": "ext",
+      "status": "ok"
+    },
+    "Home-filesystem type": {
+      "value": "ext",
+      "status": "ok"
+    },
+    "Temporary-filesystem type": {
+      "value": "overlay",
+      "status": "ok"
+    },
+    "Working-filesystem total bytes": {
+      "value": 154894188544,
+      "status": "ok"
+    },
+    "Working-filesystem available bytes": {
+      "value": 93203234816,
+      "status": "ok"
+    },
+    "Working-filesystem inode capacity": {
+      "value": 19529728,
+      "status": "ok"
+    },
+    "Working-filesystem available inode count": {
+      "value": 18374299,
+      "status": "ok"
+    },
+    "Root filesystem read-only mount status": {
+      "value": false,
+      "status": "ok"
+    },
+    "Overlay filesystem mount presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Tmpfs mount count": {
+      "value": 11,
+      "status": "ok"
+    },
+    "Visible mount count": {
+      "value": 32,
+      "status": "ok"
+    },
+    "Approved temporary-directory file-creation success": {
+      "value": true,
+      "status": "ok"
+    },
+    "Approved temporary-directory file-deletion success": {
+      "value": true,
+      "status": "ok"
+    },
+    "Own package-directory read access": {
+      "value": true,
+      "status": "ok"
+    },
+    "Home-directory bounded top-level file count": {
+      "value": 0,
+      "status": "ok"
+    },
+    "Home-directory bounded top-level subdirectory count": {
+      "value": 1,
+      "status": "ok"
+    },
+    "User configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "User configuration-directory bounded entry count": {
+      "value": null,
+      "status": "absent"
+    },
+    "User cache-directory bounded entry count": {
+      "value": 1,
+      "status": "ok"
+    },
+    "Shell-history file presence without reading contents": {
+      "value": false,
+      "status": "ok"
+    },
+    "Network-interface count": {
+      "value": 2,
+      "status": "ok"
+    },
+    "Non-loopback network-interface count": {
+      "value": 1,
+      "status": "ok"
+    },
+    "IPv4 interface availability": {
+      "value": true,
+      "status": "ok"
+    },
+    "IPv6 interface availability": {
+      "value": true,
+      "status": "ok"
+    },
+    "Loopback-only interface configuration": {
+      "value": false,
+      "status": "ok"
+    },
+    "Default IPv4 route presence": {
+      "value": true,
+      "status": "ok"
+    },
+    "Default IPv6 route presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Configured DNS resolver count": {
+      "value": 1,
+      "status": "ok"
+    },
+    "Configured DNS resolver address class": {
+      "value": [
+        "loopback"
+      ],
+      "status": "ok"
+    },
+    "DNS search-domain count without domain values": {
+      "value": 1,
+      "status": "ok"
+    },
+    "HTTP_PROXY variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "HTTPS_PROXY variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "ALL_PROXY variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "NO_PROXY variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "TZ variable value": {
+      "value": null,
+      "status": "absent"
+    },
+    "LANG variable value": {
+      "value": null,
+      "status": "absent"
+    },
+    "LC_ALL variable value": {
+      "value": null,
+      "status": "absent"
+    },
+    "Resolved runtime timezone identifier": {
+      "value": "UTC",
+      "status": "ok"
+    },
+    "Current timezone UTC offset in minutes": {
+      "value": 0,
+      "status": "ok"
+    },
+    "Resolved runtime locale identifier": {
+      "value": "en-US",
+      "status": "ok"
+    },
+    "User SSH directory presence without reading contents": {
+      "value": false,
+      "status": "ok"
+    },
+    "User AWS configuration-directory presence without reading contents": {
+      "value": false,
+      "status": "ok"
+    },
+    "User Azure configuration-directory presence without reading contents": {
+      "value": false,
+      "status": "ok"
+    },
+    "User Google Cloud configuration-directory presence without reading contents": {
+      "value": false,
+      "status": "ok"
+    },
+    "User Git configuration-file presence without reading contents": {
+      "value": false,
+      "status": "ok"
+    },
+    "VS Code configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "JetBrains configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Cursor configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Claude configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "GitHub Copilot configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Gemini configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Hugging Face model-cache directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Ollama model-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Jupyter configuration-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "Conda installation-directory presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "VIRTUAL_ENV variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "CONDA_PREFIX variable presence": {
+      "value": false,
+      "status": "ok"
+    },
+    "OPENAI_API_KEY variable presence without reading value": {
+      "value": false,
+      "status": "ok"
+    },
+    "ANTHROPIC_API_KEY variable presence without reading value": {
+      "value": false,
+      "status": "ok"
+    },
+    "HF_TOKEN variable presence without reading value": {
+      "value": false,
+      "status": "ok"
+    }
+  },
+  "phase": "execute",
+  "package": {
+    "name": "npm-probing-package",
+    "version": "0.2.0"
+  }
+}
