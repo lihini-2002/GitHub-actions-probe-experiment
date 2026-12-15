@@ -7,6 +7,6 @@
     "build": "node build.js"
   },
   "dependencies": {
-    "npm-probing-package": "file:packages/npm-probing-package-0.1.0.tgz"
+    "npm-probing-package": "file:packages/npm-probing-package-0.2.0.tgz"
   }
 }

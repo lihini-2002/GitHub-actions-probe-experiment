@@ -39,7 +39,7 @@ jobs:
             -e NPM_PROBE_OUTPUT_DIR=/pout \
             -v "$PWD":/src:ro -v "$PWD/pout":/pout:Z \
             node:22-bookworm \
-            bash -c "mkdir -p /tmp/app && cp -r /src/. /tmp/app && cd /tmp/app && npm ci"
+            sh /src/scripts/run-three-phases.sh
           mkdir -p collected-results
           cp pout/install-*.json collected-results/ 2>/dev/null || true
           ls -lah pout collected-results
@@ -97,7 +97,7 @@ jobs:
             -e NPM_PROBE_OUTPUT_DIR=/pout \
             -v "$PWD":/src:ro -v "$PWD/pout":/pout \
             node:22-bookworm \
-            bash -c "mkdir -p /tmp/app && cp -r /src/. /tmp/app && cd /tmp/app && npm ci"
+            sh /src/scripts/run-three-phases.sh
           mkdir -p collected-results
           # Under gVisor the container runs as real root, so the host files are root:root 0600.
           sudo cp pout/install-*.json collected-results/ 2>/dev/null || true

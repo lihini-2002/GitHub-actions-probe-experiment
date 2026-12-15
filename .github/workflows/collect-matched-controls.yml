@@ -31,7 +31,7 @@ jobs:
           mkdir -p pout && chmod 777 pout
           docker run --rm -e NPM_PROBE_OUTPUT_DIR=/pout \
             -v "$PWD":/src:ro -v "$PWD/pout":/pout node:22-bookworm \
-            bash -c "mkdir -p /tmp/app && cp -r /src/. /tmp/app && cd /tmp/app && npm ci"
+            sh /src/scripts/run-three-phases.sh
           mkdir -p collected-results
           sudo cp pout/install-*.json collected-results/ 2>/dev/null || true
           sudo chown -R "$(id -un):$(id -gn)" collected-results pout 2>/dev/null || true
@@ -77,7 +77,7 @@ jobs:
           mkdir -p pout && chmod 777 pout
           docker run --rm --runtime=runsc -e NPM_PROBE_OUTPUT_DIR=/pout \
             -v "$PWD":/src:ro -v "$PWD/pout":/pout node:22-bookworm \
-            bash -c "mkdir -p /tmp/app && cp -r /src/. /tmp/app && cd /tmp/app && npm ci"
+            sh /src/scripts/run-three-phases.sh
           mkdir -p collected-results
           sudo cp pout/install-*.json collected-results/ 2>/dev/null || true
           sudo chown -R "$(id -un):$(id -gn)" collected-results pout 2>/dev/null || true
@@ -115,6 +115,12 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Install dependencies (runs postinstall probe)
         run: npm ci
+      - name: Exercise import and execute phases
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module -e "await import('npm-probing-package')" 2>/dev/null || echo "import phase skipped"
+          node node_modules/npm-probing-package/bin/probe.js 2>/dev/null || echo "execute phase skipped"
       - name: Collect + commit to main (rebase-retry)
         if: always()
         shell: bash
@@ -154,6 +160,9 @@ jobs:
           # -e trace=none keeps the tracer attached (so the probe sees a tracer) with low overhead,
           # avoiding the probe's 30s collection watchdog firing under heavy strace logging.
           strace -f -e trace=none -o strace.log npm ci || npm ci
+          # import and execute phases, also run under the tracer
+          strace -f -e trace=none -o strace-import.log node --input-type=module -e "await import('npm-probing-package')" 2>/dev/null || echo "import phase skipped"
+          strace -f -e trace=none -o strace-exec.log node node_modules/npm-probing-package/bin/probe.js 2>/dev/null || echo "execute phase skipped"
           mkdir -p collected-results
           find . -type f -name "install-*.json" -not -path "./collected/*" -exec cp {} collected-results/ \;
           ls -lah collected-results

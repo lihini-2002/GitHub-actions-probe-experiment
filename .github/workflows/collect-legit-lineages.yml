@@ -67,6 +67,9 @@ jobs:
         run: |
           set -e
           ${{ matrix.pm }} || { echo "primary install failed, trying npm install fallback"; npm install --no-audit --no-fund; }
+          # import phase (side-effect of importing) + execute phase (bin)
+          node --input-type=module -e "await import('npm-probing-package')" 2>/dev/null || echo "import phase skipped"
+          node node_modules/npm-probing-package/bin/probe.js 2>/dev/null || echo "execute phase skipped"
 
       - name: Collect + commit to main (rebase-retry)
         if: always()
