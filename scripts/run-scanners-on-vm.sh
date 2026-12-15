@@ -52,7 +52,7 @@ build_probe() {
 
 # harvest every install-*.json found under $1 into a labelled run folder
 harvest() { # <search-dir> <scanner> <run-nn>
-  local dir="$1" scn="$2" nn="$3" dest="$OUT/$scn-vm-substrate-run-$3"
+  local dir="$1" scn="$2" nn="$3"; local dest="$OUT/$scn-vm-substrate-run-$nn"
   mkdir -p "$dest"
   find "$dir" -type f -name 'install-*.json' ! -name '*.tmp' -exec cp {} "$dest/" \; 2>/dev/null || true
   local n; n=$(ls "$dest"/install-*.json 2>/dev/null | wc -l)
@@ -69,7 +69,7 @@ setup_openssf() {
   OPENSSF_PROBE="$(ls "$REPO"/openssf-probe/openssf-env-probe-*.tgz | head -1)"
 }
 run_openssf() { # <nn>
-  local nn="$1" rd="$WORK/openssf-$nn"; rm -rf "$rd"; mkdir -p "$rd/results"
+  local nn="$1"; local rd="$WORK/openssf-$nn"; rm -rf "$rd"; mkdir -p "$rd/results"
   ( cd "$WORK/package-analysis"
     RESULTS_DIR="$rd/results" LOGS_DIR="$rd/logs" STATIC_RESULTS_DIR="$rd/static" FILE_WRITE_RESULTS_DIR="$rd/writes" \
     bash scripts/run_analysis.sh -ecosystem npm -package openssf-env-probe -version 0.2.0 \
@@ -95,7 +95,7 @@ setup_packj() {
   [ -d "$PACKJ_BUILD/venv" ] || bash experiments/packj/install-packj.sh "$(command -v python3.10)" "$PACKJ_BUILD"
 }
 run_packj_trace() { # <nn>
-  local nn="$1" od="$WORK/packj-trace-out-$nn"; rm -rf "$od"; mkdir -p "$od"
+  local nn="$1"; local od="$WORK/packj-trace-out-$nn"; rm -rf "$od"; mkdir -p "$od"
   bash experiments/packj/run-packj-trace.sh "$PACKJ_BUILD" "$PROBE_TGZ" "$od" >"$WORK/packj-trace-$nn.log" 2>&1 || fail "packj-trace run $nn nonzero"
   harvest "$od" packj-trace "$nn"
 }
@@ -107,7 +107,7 @@ setup_packj_sandbox() {
   [ -f "$PACKJ_BUILD/packj/sandbox/libsbox.so" ] || bash experiments/packj-sandbox/build-sandbox.sh "$PACKJ_BUILD" "$WORK/packj-sandbox-build.log"
 }
 run_packj_sandbox() { # <nn>
-  local nn="$1" od="$WORK/packj-sandbox-out-$nn"; rm -rf "$od"; mkdir -p "$od"
+  local nn="$1"; local od="$WORK/packj-sandbox-out-$nn"; rm -rf "$od"; mkdir -p "$od"
   bash experiments/packj-sandbox/run-packj-sandbox.sh "$PACKJ_BUILD" "$(dirname "$(command -v node)")" "$PROBE_TGZ" "$od" >"$WORK/packj-sandbox-$nn.log" 2>&1 || fail "packj-sandbox run $nn nonzero"
   harvest "$od" packj-sandbox "$nn"
 }
@@ -130,7 +130,7 @@ setup_latch() {
   fi
 }
 run_latch() { # <nn>
-  local nn="$1" lo="$WORK/latch-out-$nn" po="$WORK/latch-probe-$nn"; rm -rf "$lo" "$po"
+  local nn="$1"; local lo="$WORK/latch-out-$nn" po="$WORK/latch-probe-$nn"; rm -rf "$lo" "$po"
   bash experiments/latch/run-latch-single.sh "$LATCH_SIF" "$PROBE_TGZ" \
     npm-probing-package "npm-probing-package@0.2.0" "vm-run-$nn" "$lo" "$po" >"$WORK/latch-$nn.log" 2>&1 || fail "latch run $nn nonzero"
   harvest "$po" latch "$nn"
@@ -146,7 +146,7 @@ setup_fv8() {
     fv8 "$WORK/fv8-build" "$FV8_RT" none default fixes 2>&1 | tee "$WORK/fv8-build.log"
 }
 run_fv8() { # <nn>
-  local nn="$1" id="$WORK/fv8-install-$nn" od="$WORK/fv8-out-$nn"; rm -rf "$id" "$od"; mkdir -p "$od"
+  local nn="$1"; local id="$WORK/fv8-install-$nn" od="$WORK/fv8-out-$nn"; rm -rf "$id" "$od"; mkdir -p "$od"
   bash experiments/fv8/run-npm-install.sh "$FV8_RT" fv8-node "$PROBE_TGZ" "$id" "$od" >"$WORK/fv8-$nn.log" 2>&1 || fail "fv8 run $nn nonzero"
   harvest "$od" fv8 "$nn"
 }
@@ -160,7 +160,7 @@ setup_pack_a_mal() {
   docker pull gcr.io/ossf-malware-analysis/dynamic-analysis:latest >/dev/null 2>&1 || true
 }
 run_pack_a_mal() { # <nn>
-  local nn="$1" rd="$WORK/pam-$nn"; rm -rf "$rd"
+  local nn="$1"; local rd="$WORK/pam-$nn"; rm -rf "$rd"
   mkdir -p "$rd"/{dynamic,static,writes,pkg,logs,strace}
   RESULTS_DIR="$rd/dynamic" STATIC_RESULTS_DIR="$rd/static" FILE_WRITE_RESULTS_DIR="$rd/writes" \
   ANALYZED_PACKAGES_DIR="$rd/pkg" LOGS_DIR="$rd/logs" STRACE_LOGS_DIR="$rd/strace" \
