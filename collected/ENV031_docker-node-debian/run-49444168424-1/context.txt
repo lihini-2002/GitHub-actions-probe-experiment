@@ -1,0 +1,6 @@
+Container variant probe
+Environment ID: ENV031 / name: docker-node-debian
+Container image: node:22-bookworm
+Host runner: ubuntu-24.04 (GitHub-hosted)
+Timestamp: 2026-12-15T02:09:07Z
+Node: v22.24.0  npm: 10.9.9
