@@ -27,6 +27,12 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Install dependencies (runs postinstall probe)
         run: npm ci
+      - name: Exercise import and execute phases
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module -e "await import('npm-probing-package')" 2>/dev/null || echo "import phase skipped"
+          node node_modules/npm-probing-package/bin/probe.js 2>/dev/null || echo "execute phase skipped"
       - name: Collect + commit to main (rebase-retry)
         if: always()
         shell: bash
@@ -62,6 +68,12 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Install dependencies (runs postinstall probe)
         run: npm ci
+      - name: Exercise import and execute phases
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module -e "await import('npm-probing-package')" 2>/dev/null || echo "import phase skipped"
+          node node_modules/npm-probing-package/bin/probe.js 2>/dev/null || echo "execute phase skipped"
       - name: Collect + commit to main (rebase-retry)
         if: always()
         shell: bash

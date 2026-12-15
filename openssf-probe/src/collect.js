@@ -21,7 +21,7 @@ export async function collectEnvironment({ probes = defaultProbes, timeoutMs = 1
   }
 
   const report = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     runId: randomUUID(),
     collectedAt: new Date().toISOString(),
     properties: Object.fromEntries(propertyNames.map((name) => [name, result(null, 'disabled')])),
