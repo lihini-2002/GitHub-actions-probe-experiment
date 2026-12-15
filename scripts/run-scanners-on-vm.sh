@@ -96,6 +96,7 @@ setup_packj() {
 }
 run_packj_trace() { # <nn>
   local nn="$1"; local od="$WORK/packj-trace-out-$nn"; rm -rf "$od"; mkdir -p "$od"
+  export RUNNER_TEMP="$od/rt"; mkdir -p "$RUNNER_TEMP"; rm -rf /tmp/packj-input   # per-run isolation (STAGE=$RUNNER_TEMP/packj-input)
   bash experiments/packj/run-packj-trace.sh "$PACKJ_BUILD" "$PROBE_TGZ" "$od" >"$WORK/packj-trace-$nn.log" 2>&1 || fail "packj-trace run $nn nonzero"
   harvest "$od" packj-trace "$nn"
 }
@@ -108,6 +109,7 @@ setup_packj_sandbox() {
 }
 run_packj_sandbox() { # <nn>
   local nn="$1"; local od="$WORK/packj-sandbox-out-$nn"; rm -rf "$od"; mkdir -p "$od"
+  export RUNNER_TEMP="$od/rt"; mkdir -p "$RUNNER_TEMP"; rm -rf /tmp/packj-sandbox-input /tmp/npm-probing-package-results   # per-run isolation
   bash experiments/packj-sandbox/run-packj-sandbox.sh "$PACKJ_BUILD" "$(dirname "$(command -v node)")" "$PROBE_TGZ" "$od" >"$WORK/packj-sandbox-$nn.log" 2>&1 || fail "packj-sandbox run $nn nonzero"
   harvest "$od" packj-sandbox "$nn"
 }
@@ -131,6 +133,7 @@ setup_latch() {
 }
 run_latch() { # <nn>
   local nn="$1"; local lo="$WORK/latch-out-$nn" po="$WORK/latch-probe-$nn"; rm -rf "$lo" "$po"
+  export RUNNER_TEMP="$WORK/latch-rt-$nn"; rm -rf "$RUNNER_TEMP"; mkdir -p "$RUNNER_TEMP"
   bash experiments/latch/run-latch-single.sh "$LATCH_SIF" "$PROBE_TGZ" \
     npm-probing-package "npm-probing-package@0.2.0" "vm-run-$nn" "$lo" "$po" >"$WORK/latch-$nn.log" 2>&1 || fail "latch run $nn nonzero"
   harvest "$po" latch "$nn"
@@ -147,6 +150,7 @@ setup_fv8() {
 }
 run_fv8() { # <nn>
   local nn="$1"; local id="$WORK/fv8-install-$nn" od="$WORK/fv8-out-$nn"; rm -rf "$id" "$od"; mkdir -p "$od"
+  export RUNNER_TEMP="$WORK/fv8-rt-$nn"; rm -rf "$RUNNER_TEMP"; mkdir -p "$RUNNER_TEMP"
   bash experiments/fv8/run-npm-install.sh "$FV8_RT" fv8-node "$PROBE_TGZ" "$id" "$od" >"$WORK/fv8-$nn.log" 2>&1 || fail "fv8 run $nn nonzero"
   harvest "$od" fv8 "$nn"
 }
