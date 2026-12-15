@@ -92,10 +92,10 @@ jobs:
           cp collected-results/context.txt "$DEST/" 2>/dev/null || true
           git add "$DEST"
           git commit -m "data: ${EXPERIMENT_ENV_ID} ${EXPERIMENT_ENV_NAME} (run ${GITHUB_RUN_ID})"
-          for i in $(seq 1 8); do
+          for i in $(seq 1 40); do
             if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
               echo "pushed to main (attempt $i)"; exit 0
             fi
-            echo "push contention, retry $i"; sleep $((RANDOM % 6 + 2))
+            echo "push contention, retry $i"; sleep $((RANDOM % 10 + 3))
           done
           echo "::error::could not push trace to main after retries"; exit 1

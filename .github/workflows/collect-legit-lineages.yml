@@ -86,8 +86,8 @@ jobs:
           git config user.name "probe-collector[bot]"; git config user.email "probe-collector@users.noreply.github.com"
           mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
           git add "$DEST"; git commit -m "data: ${EXPERIMENT_ENV_ID} (run ${GITHUB_RUN_ID})"
-          for i in $(seq 1 8); do
+          for i in $(seq 1 40); do
             if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then echo "pushed ($i)"; exit 0; fi
-            echo "contention retry $i"; sleep $((RANDOM % 6 + 2))
+            echo "contention retry $i"; sleep $((RANDOM % 10 + 3))
           done
           echo "::error::push failed after retries"; exit 1
