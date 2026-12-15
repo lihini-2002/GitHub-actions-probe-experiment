@@ -152,15 +152,16 @@ run_latch() { # <nn>
 FV8_RT="$WORK/fv8-runtime"
 setup_fv8() {
   git submodule update --init --depth 1 tools/fv8
-  # NOTE: variant/v8-options/snapshot/fixes defaults below mirror fv8-probe.yml's
-  # primary condition. If your fv8-probe.yml uses different inputs, edit here.
+  # Args match fv8-probe.yml's defaults: variant=fv8, v8-options=--no-lazy,
+  # snapshot=snapshot, fv8_fixes=none (FV8's patch exactly as released).
   [ -x "$FV8_RT/bin/node" ] || bash experiments/fv8/build-node-runtime.sh \
-    fv8 "$WORK/fv8-build" "$FV8_RT" none default fixes 2>&1 | tee "$WORK/fv8-build.log"
+    fv8 "$WORK/fv8-build" "$FV8_RT" "--no-lazy" snapshot none 2>&1 | tee "$WORK/fv8-build.log"
 }
 run_fv8() { # <nn>
   local nn="$1"; local id="$WORK/fv8-install-$nn" od="$WORK/fv8-out-$nn"; rm -rf "$id" "$od"; mkdir -p "$od"
   export RUNNER_TEMP="$WORK/fv8-rt-$nn"; rm -rf "$RUNNER_TEMP"; mkdir -p "$RUNNER_TEMP"
-  bash experiments/fv8/run-npm-install.sh "$FV8_RT" fv8-node "$PROBE_TGZ" "$id" "$od" >"$WORK/fv8-$nn.log" 2>&1 || fail "fv8 run $nn nonzero"
+  # run-npm-install.sh <runtime> <fv8-node|system-node> <tarball> <work> <out> <pkg> <report-dest>
+  bash experiments/fv8/run-npm-install.sh "$FV8_RT" fv8-node "$PROBE_TGZ" "$id" "$od" npm-probing-package "$od/probe" >"$WORK/fv8-$nn.log" 2>&1 || fail "fv8 run $nn nonzero"
   harvest "$od" fv8 "$nn"
 }
 
