@@ -42,15 +42,17 @@ jobs:
         run: |
           set -e
           cd /tmp/pa
-          mkdir -p /tmp/osresults
-          # run_analysis.sh allocates a docker TTY (-t), which fails in CI ("input device
-          # is not a TTY"). Remove interactive/TTY flags from the cloned script.
-          grep -nE "docker run|[-]ti|[-]it|[-]t " scripts/run_analysis.sh || true
-          sed -i -E 's/-ti\b/-i/g; s/-it\b/-i/g; s/([[:space:]])-t([[:space:]])/\1\2/g' scripts/run_analysis.sh
-          # The analysis image runs podman+gVisor internally and needs privileged docker.
-          # -local analyses a local package file; -output-file writes the result JSON.
+          # run_analysis.sh adds a docker -ti (TTY) unless -nointeractive is passed; in CI
+          # that errors with "input device is not a TTY". Results are written to $RESULTS_DIR
+          # (mounted to /results); the execution-log-bucket writes there too, capturing the
+          # sandbox's per-phase stdout (where our probe prints its trace).
+          export RESULTS_DIR=/tmp/osresults/results
+          export LOGS_DIR=/tmp/osresults/logs
+          export STATIC_RESULTS_DIR=/tmp/osresults/static
+          export FILE_WRITE_RESULTS_DIR=/tmp/osresults/writes
+          mkdir -p "$RESULTS_DIR" "$LOGS_DIR" "$STATIC_RESULTS_DIR" "$FILE_WRITE_RESULTS_DIR"
           set -x
-          scripts/run_analysis.sh -ecosystem npm -local "$PROBE_TGZ" -output-file /tmp/osresults/result.json </dev/null 2>&1 | tee /tmp/osresults/run.log
+          scripts/run_analysis.sh -ecosystem npm -local "$PROBE_TGZ" -nointeractive </dev/null 2>&1 | tee /tmp/osresults/run.log
           set +x
           echo "--- result dir ---"; ls -lahR /tmp/osresults | head -50
 
@@ -60,17 +62,12 @@ jobs:
         run: |
           set -e
           mkdir -p collected-results
-          # search any json the analyzer produced
-          mapfile -t CANDS < <(find /tmp/osresults -name '*.json' 2>/dev/null)
-          echo "candidate result files: ${CANDS[*]:-none}"
-          got=0
-          for f in "${CANDS[@]}"; do
-            if python3 openssf-probe/extract_trace.py "$f" collected-results "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"; then got=1; fi
+          echo "--- files produced ---"; find /tmp/osresults -type f -printf '%s\t%p\n' 2>/dev/null | head -60
+          # scan every file the run produced (execution log may be plain text, not json),
+          # plus the captured container stdout in run.log
+          for f in $(find /tmp/osresults -type f 2>/dev/null); do
+            python3 openssf-probe/extract_trace.py "$f" collected-results "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" || true
           done
-          # fallback: scan the raw run log for the delimiters too
-          if [ "$got" = 0 ] && [ -f /tmp/osresults/run.log ]; then
-            python3 openssf-probe/extract_trace.py /tmp/osresults/run.log collected-results "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" || true
-          fi
           echo "--- collected ---"; ls -lah collected-results
 
       - name: Verify and commit to main (rebase-retry)
