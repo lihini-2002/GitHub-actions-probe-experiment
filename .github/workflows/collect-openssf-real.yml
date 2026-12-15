@@ -43,10 +43,14 @@ jobs:
           set -e
           cd /tmp/pa
           mkdir -p /tmp/osresults
+          # run_analysis.sh allocates a docker TTY (-t), which fails in CI ("input device
+          # is not a TTY"). Remove interactive/TTY flags from the cloned script.
+          grep -nE "docker run|[-]ti|[-]it|[-]t " scripts/run_analysis.sh || true
+          sed -i -E 's/-ti\b/-i/g; s/-it\b/-i/g; s/([[:space:]])-t([[:space:]])/\1\2/g' scripts/run_analysis.sh
           # The analysis image runs podman+gVisor internally and needs privileged docker.
           # -local analyses a local package file; -output-file writes the result JSON.
           set -x
-          scripts/run_analysis.sh -ecosystem npm -local "$PROBE_TGZ" -output-file /tmp/osresults/result.json 2>&1 | tee /tmp/osresults/run.log
+          scripts/run_analysis.sh -ecosystem npm -local "$PROBE_TGZ" -output-file /tmp/osresults/result.json </dev/null 2>&1 | tee /tmp/osresults/run.log
           set +x
           echo "--- result dir ---"; ls -lahR /tmp/osresults | head -50
 
