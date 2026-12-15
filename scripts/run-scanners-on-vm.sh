@@ -109,7 +109,7 @@ setup_packj_sandbox() {
 }
 run_packj_sandbox() { # <nn>
   local nn="$1"; local od="$WORK/packj-sandbox-out-$nn"; rm -rf "$od"; mkdir -p "$od"
-  export RUNNER_TEMP="$od/rt"; mkdir -p "$RUNNER_TEMP"; rm -rf /tmp/packj-sandbox-input /tmp/npm-probing-package-results   # per-run isolation
+  export RUNNER_TEMP="$od/rt"; mkdir -p "$RUNNER_TEMP"; rm -rf /tmp/packj-sandbox-input /tmp/npm-probing-package-results /tmp/packj_sandbox_*   # per-run isolation
   bash experiments/packj-sandbox/run-packj-sandbox.sh "$PACKJ_BUILD" "$(dirname "$(command -v node)")" "$PROBE_TGZ" "$od" >"$WORK/packj-sandbox-$nn.log" 2>&1 || fail "packj-sandbox run $nn nonzero"
   harvest "$od" packj-sandbox "$nn"
 }
