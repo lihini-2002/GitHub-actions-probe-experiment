@@ -1,0 +1,8 @@
+Native runner probe
+Environment ID: ENV054
+Environment name: github-actions-windows-hosted-VM
+Runner label: windows-latest
+Timestamp: 2026-12-15T02:09:10Z
+Runner OS: Windows / arch: X64 / env: github-hosted
+GitHub run ID: 49444275171 attempt: 1
+Node: v22.23.5  npm: 10.9.9
