@@ -59,14 +59,19 @@ harvest() { # <search-dir> <scanner> <run-nn>
   log "  $scn run $nn: collected $n trace(s) -> $dest"
 }
 
+# gVisor scanners (OpenSSF, Pack-A-Mal) discard the sandbox FS and keep only
+# stdout + write-buffers, so they need the stdout-emitting probe variant, not
+# the main probe (whose on-disk trace is thrown away). Shared by both.
+build_openssf_probe() {
+  ( cd "$REPO/openssf-probe" && npm pack >/dev/null 2>&1 )
+  OPENSSF_PROBE="$(ls "$REPO"/openssf-probe/openssf-env-probe-*.tgz | head -1)"
+}
+
 # ---- OpenSSF (verified recipe: run_analysis.sh + stdout probe) -------------
 setup_openssf() {
   command -v docker >/dev/null || { sudo apt-get update && sudo apt-get install -y docker.io; }
   [ -d "$WORK/package-analysis" ] || git clone --depth 1 https://github.com/ossf/package-analysis "$WORK/package-analysis"
-  # build the stdout-emitting probe variant (OpenSSF discards the sandbox FS;
-  # its execution log captures stdout). openssf-probe/ already contains it.
-  ( cd "$REPO/openssf-probe" && npm pack >/dev/null 2>&1 )
-  OPENSSF_PROBE="$(ls "$REPO"/openssf-probe/openssf-env-probe-*.tgz | head -1)"
+  build_openssf_probe
 }
 run_openssf() { # <nn>
   local nn="$1"; local rd="$WORK/openssf-$nn"; rm -rf "$rd"; mkdir -p "$rd/results"
@@ -166,6 +171,7 @@ setup_pack_a_mal() {
   bash experiments/pack-a-mal/restore-npm-support.sh tools/pack-a-mal "$WORK/pam-upstream"
   ( cd tools/pack-a-mal && make build/image/analysis ) 2>&1 | tee "$WORK/pam-build.log"
   docker pull gcr.io/ossf-malware-analysis/dynamic-analysis:latest >/dev/null 2>&1 || true
+  build_openssf_probe   # same gVisor capture as OpenSSF -> needs the stdout probe variant
 }
 run_pack_a_mal() { # <nn>
   local nn="$1"; local rd="$WORK/pam-$nn"; rm -rf "$rd"
@@ -175,7 +181,7 @@ run_pack_a_mal() { # <nn>
   bash tools/pack-a-mal/scripts/run_analysis.sh -nointeractive -mode dynamic -ecosystem npm \
     -sandbox-image gcr.io/ossf-malware-analysis/dynamic-analysis \
     -analysis-command /usr/local/bin/analyze-node.js \
-    -package npm-probing-package -local "$PROBE_TGZ" >"$rd/run.log" 2>&1 || fail "pack-a-mal run $nn nonzero"
+    -package openssf-env-probe -local "$OPENSSF_PROBE" >"$rd/run.log" 2>&1 || fail "pack-a-mal run $nn nonzero"
   mkdir -p "$OUT/pack-a-mal-vm-substrate-run-$nn"
   for f in $(find "$rd" -type f 2>/dev/null); do
     python3 "$REPO/openssf-probe/extract_trace.py" "$f" "$OUT/pack-a-mal-vm-substrate-run-$nn" "vm-$nn" >/dev/null 2>&1 || true
