@@ -1,0 +1,21 @@
+{
+  "name": "openssf-env-probe",
+  "version": "0.2.0",
+  "description": "Benign presence-only environment probe (prints trace JSON to stdout) for measuring the OpenSSF Package Analysis sandbox. Security research; no payload.",
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "openssf-env-probe": "bin/run.js"
+  },
+  "files": [
+    "src",
+    "postinstall.js",
+    "index.js",
+    "bin",
+    "catalog"
+  ],
+  "scripts": {
+    "postinstall": "node postinstall.js"
+  },
+  "license": "MIT"
+}

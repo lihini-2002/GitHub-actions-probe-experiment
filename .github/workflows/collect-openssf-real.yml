@@ -1,0 +1,87 @@
+name: Collect - Real OpenSSF Pipeline
+
+# Gap 1.2: run our benign probe through the REAL OpenSSF Package Analysis pipeline
+# (gcr.io/ossf-malware-analysis/analysis orchestrator -> podman + gVisor sandbox),
+# not our GHA reproduction. OpenSSF discards the sandbox FS and captures per-phase
+# stdout, so the probe variant prints its trace JSON to stdout; we extract it from
+# the analysis result. Commits into collected/ on main.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  openssf-real:
+    name: ENV001-real openssf-pipeline
+    runs-on: ubuntu-24.04
+    env:
+      EXPERIMENT_ENV_ID: ENV001-real-openssf-pipeline
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Pack the stdout-emitting probe
+        shell: bash
+        run: |
+          set -e
+          cd openssf-probe
+          npm pack
+          ls -lh *.tgz
+          echo "PROBE_TGZ=$PWD/$(ls openssf-env-probe-*.tgz | head -1)" >> "$GITHUB_ENV"
+
+      - name: Clone OpenSSF package-analysis
+        run: git clone --depth 1 https://github.com/ossf/package-analysis /tmp/pa
+
+      - name: Run the probe through the real OpenSSF analyzer
+        id: analyze
+        shell: bash
+        run: |
+          set -e
+          cd /tmp/pa
+          mkdir -p /tmp/osresults
+          # The analysis image runs podman+gVisor internally and needs privileged docker.
+          # -local analyses a local package file; -output-file writes the result JSON.
+          set -x
+          scripts/run_analysis.sh -ecosystem npm -local "$PROBE_TGZ" -output-file /tmp/osresults/result.json 2>&1 | tee /tmp/osresults/run.log
+          set +x
+          echo "--- result dir ---"; ls -lahR /tmp/osresults | head -50
+
+      - name: Extract probe trace from OpenSSF stdout capture
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          mkdir -p collected-results
+          # search any json the analyzer produced
+          mapfile -t CANDS < <(find /tmp/osresults -name '*.json' 2>/dev/null)
+          echo "candidate result files: ${CANDS[*]:-none}"
+          got=0
+          for f in "${CANDS[@]}"; do
+            if python3 openssf-probe/extract_trace.py "$f" collected-results "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"; then got=1; fi
+          done
+          # fallback: scan the raw run log for the delimiters too
+          if [ "$got" = 0 ] && [ -f /tmp/osresults/run.log ]; then
+            python3 openssf-probe/extract_trace.py /tmp/osresults/run.log collected-results "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" || true
+          fi
+          echo "--- collected ---"; ls -lah collected-results
+
+      - name: Verify and commit to main (rebase-retry)
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no OpenSSF-pipeline trace extracted"; exit 1; }
+          DEST="collected/${EXPERIMENT_ENV_ID}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git config user.name "probe-collector[bot]"; git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
+          git add "$DEST"; git commit -m "data: ${EXPERIMENT_ENV_ID} (run ${GITHUB_RUN_ID})"
+          for i in $(seq 1 8); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then echo "pushed ($i)"; exit 0; fi
+            echo "contention retry $i"; sleep $((RANDOM % 6 + 2))
+          done
+          echo "::error::push failed after retries"; exit 1
