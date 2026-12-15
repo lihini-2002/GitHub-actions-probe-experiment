@@ -52,7 +52,7 @@ jobs:
           export FILE_WRITE_RESULTS_DIR=/tmp/osresults/writes
           mkdir -p "$RESULTS_DIR" "$LOGS_DIR" "$STATIC_RESULTS_DIR" "$FILE_WRITE_RESULTS_DIR"
           set -x
-          scripts/run_analysis.sh -ecosystem npm -local "$PROBE_TGZ" -nointeractive </dev/null 2>&1 | tee /tmp/osresults/run.log
+          scripts/run_analysis.sh -ecosystem npm -package openssf-env-probe -version 0.2.0 -local "$PROBE_TGZ" -nointeractive </dev/null 2>&1 | tee /tmp/osresults/run.log
           set +x
           echo "--- result dir ---"; ls -lahR /tmp/osresults | head -50
 
