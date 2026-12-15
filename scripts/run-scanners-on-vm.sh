@@ -110,6 +110,10 @@ setup_packj_sandbox() {
 run_packj_sandbox() { # <nn>
   local nn="$1"; local od="$WORK/packj-sandbox-out-$nn"; rm -rf "$od"; mkdir -p "$od"
   export RUNNER_TEMP="$od/rt"; mkdir -p "$RUNNER_TEMP"; rm -rf /tmp/packj-sandbox-input /tmp/npm-probing-package-results /tmp/packj_sandbox_*   # per-run isolation
+  # v3 probe ships a `bin`; npm's .bin symlink fails inside Packj's COW sandbox layer
+  # and aborts the install before postinstall runs. Bin-linking is irrelevant to the
+  # install-phase trace (only the execute phase uses the bin), so skip it here.
+  export npm_config_bin_links=false
   bash experiments/packj-sandbox/run-packj-sandbox.sh "$PACKJ_BUILD" "$(dirname "$(command -v node)")" "$PROBE_TGZ" "$od" >"$WORK/packj-sandbox-$nn.log" 2>&1 || fail "packj-sandbox run $nn nonzero"
   harvest "$od" packj-sandbox "$nn"
 }
