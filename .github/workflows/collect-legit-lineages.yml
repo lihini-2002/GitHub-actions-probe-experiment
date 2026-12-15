@@ -1,0 +1,90 @@
+name: Collect - Legitimate Base/PM Lineages
+
+# Expansion (Gap 2): additional *legitimate* install families beyond the official
+# node:debian/slim/alpine images already collected — different base-image lineages
+# (Ubuntu/Debian + NodeSource, newer Node major) and package managers (yarn, pnpm).
+# All on an ubuntu-24.04 host; each commits into collected/ on main (rebase-retry).
+# IDs are EXP-* (expansion families, not part of the original 72-candidate catalogue).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lineage:
+    name: ${{ matrix.env_id }}
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env_id: EXP01-ubuntu-nodesource
+            image: "ubuntu:24.04"
+            prepare: "apt-get update && apt-get install -y curl ca-certificates git && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs"
+            pm: "npm ci"
+          - env_id: EXP02-debian-nodesource
+            image: "debian:12-slim"
+            prepare: "apt-get update && apt-get install -y curl ca-certificates git && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs"
+            pm: "npm ci"
+          - env_id: EXP03-node24-debian
+            image: "node:24-bookworm"
+            prepare: "apt-get update && apt-get install -y git ca-certificates"
+            pm: "npm ci"
+          - env_id: EXP04-yarn
+            image: "node:22-bookworm"
+            prepare: "apt-get update && apt-get install -y git ca-certificates && corepack enable"
+            pm: "yarn install --no-immutable"
+          - env_id: EXP05-pnpm
+            image: "node:22-bookworm"
+            prepare: "apt-get update && apt-get install -y git ca-certificates && corepack enable && corepack prepare pnpm@latest --activate"
+            pm: "pnpm install --config.enable-pre-post-scripts=true --no-frozen-lockfile"
+    env:
+      EXPERIMENT_ENV_ID: ${{ matrix.env_id }}
+      EXPERIMENT_PM: ${{ matrix.pm }}
+      NPM_PROBE_OUTPUT_DIR: /tmp/probe-out
+    steps:
+      - name: Prepare base image
+        shell: sh
+        run: ${{ matrix.prepare }}
+
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Record metadata
+        shell: bash
+        run: |
+          mkdir -p /tmp/probe-out
+          { echo "Legitimate lineage probe"; echo "env_id: $EXPERIMENT_ENV_ID";
+            echo "image: ${{ matrix.image }}"; echo "pm: $EXPERIMENT_PM";
+            echo "node: $(node --version 2>/dev/null)"; echo "ts: $(date -u +%FT%TZ)"; } | tee /tmp/probe-out/context.txt
+
+      - name: Install probe with the matrix package manager (runs postinstall)
+        shell: bash
+        run: |
+          set -e
+          ${{ matrix.pm }} || { echo "primary install failed, trying npm install fallback"; npm install --no-audit --no-fund; }
+
+      - name: Collect + commit to main (rebase-retry)
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          mkdir -p collected-results
+          # probe may write to NPM_PROBE_OUTPUT_DIR or into node_modules; search both
+          find /tmp/probe-out . -type f -name "install-*.json" -not -path "./collected/*" -exec cp {} collected-results/ \; 2>/dev/null || true
+          cp /tmp/probe-out/context.txt collected-results/ 2>/dev/null || true
+          ls collected-results/install-*.json >/dev/null 2>&1 || { echo "::error::no trace for $EXPERIMENT_ENV_ID (package manager may block dependency scripts)"; exit 1; }
+          DEST="collected/${EXPERIMENT_ENV_ID}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git config user.name "probe-collector[bot]"; git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"; cp collected-results/install-*.json "$DEST/"
+          git add "$DEST"; git commit -m "data: ${EXPERIMENT_ENV_ID} (run ${GITHUB_RUN_ID})"
+          for i in $(seq 1 8); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then echo "pushed ($i)"; exit 0; fi
+            echo "contention retry $i"; sleep $((RANDOM % 6 + 2))
+          done
+          echo "::error::push failed after retries"; exit 1
