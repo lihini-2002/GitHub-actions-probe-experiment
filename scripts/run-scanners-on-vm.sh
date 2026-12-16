@@ -158,8 +158,12 @@ setup_fv8() {
   # The snapshot setting doesn't change any environment property the probe observes.
   # If the probe later crashes at RUN time (not build), escalate fv8_fixes to
   # property-case or property-case+parser-reset (see fv8-probe.yml).
+  # fv8_fixes=property-case+parser-reset: the released FV8 patch segfaults at RUN
+  # time (dangling-pointer crash, exit 139 during `npm install`); these researcher
+  # patches fix it. This matches the config that produced the Oct ENV005 traces
+  # (node 22.0.0-pre, npm 10.5.2). Kept no-snapshot so the build also skips mksnapshot.
   [ -x "$FV8_RT/bin/node" ] || bash experiments/fv8/build-node-runtime.sh \
-    fv8 "$WORK/fv8-build" "$FV8_RT" "--no-lazy" no-snapshot none 2>&1 | tee "$WORK/fv8-build.log"
+    fv8 "$WORK/fv8-build" "$FV8_RT" "--no-lazy" no-snapshot property-case+parser-reset 2>&1 | tee "$WORK/fv8-build.log"
 }
 run_fv8() { # <nn>
   local nn="$1"; local id="$WORK/fv8-install-$nn" od="$WORK/fv8-out-$nn"; rm -rf "$id" "$od"; mkdir -p "$od"
