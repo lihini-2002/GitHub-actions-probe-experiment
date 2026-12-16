@@ -36,6 +36,8 @@ jobs:
           # The script installs its own deps (apptainer, python3.10, etc.) via sudo,
           # isolates each scanner, and never hard-exits on a single scanner failure.
           ./scripts/run-scanners-on-vm.sh 2>&1 | tail -n 400 || true
+          echo "=== per-scanner logs (full) ==="
+          for f in out/*.log; do [ -f "$f" ] && { echo "----- $f -----"; cat "$f"; }; done
           echo "=== traces produced ==="; find out -name 'install-*.json' 2>/dev/null | sort
 
       - name: Commit traces to main (rebase-retry)
