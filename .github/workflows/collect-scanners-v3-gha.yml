@@ -1,0 +1,65 @@
+name: Collect - Scanners v3 (GitHub substrate)
+
+# Re-collect the four working analysis scanners (OpenSSF, Packj-trace, Packj-sandbox,
+# Latch) at schemaVersion 3 on the GitHub Actions ubuntu substrate, so the GHA side
+# (ENV001-004) matches the v3 second-substrate VM side (ENV00x-vm) probe-for-probe.
+# Reuses the already-tested scripts/run-scanners-on-vm.sh (same fixes: bin-links off
+# for packj-sandbox, stdout probe variant for openssf). Commits traces into collected/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scanners:
+        description: "space-separated scanners to run"
+        default: "packj-trace packj-sandbox latch openssf"
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    name: scanners v3 (GHA)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Run v3 scanners via the shared script
+        shell: bash
+        env:
+          SCANNERS: ${{ github.event.inputs.scanners }}
+        run: |
+          set -o pipefail
+          # The script installs its own deps (apptainer, python3.10, etc.) via sudo,
+          # isolates each scanner, and never hard-exits on a single scanner failure.
+          ./scripts/run-scanners-on-vm.sh 2>&1 | tail -n 400 || true
+          echo "=== traces produced ==="; find out -name 'install-*.json' 2>/dev/null | sort
+
+      - name: Commit traces to main (rebase-retry)
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          find out -name 'install-*.json' 2>/dev/null | grep -q . \
+            || { echo "::error::no v3 traces produced"; exit 1; }
+          DEST="collected/scanners-v3-gha/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"
+          # keep only the scanner run folders that actually have traces
+          for d in out/*-vm-substrate-run-*/; do
+            ls "$d"install-*.json >/dev/null 2>&1 && cp -r "$d" "$DEST/" || true
+          done
+          git add "$DEST"
+          git commit -m "data: scanners v3 GHA substrate (run ${GITHUB_RUN_ID})"
+          for i in $(seq 1 40); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
+              echo "pushed ($i)"; exit 0
+            fi
+            echo "contention retry $i"; sleep $((RANDOM % 10 + 3))
+          done
+          echo "::error::push failed after retries"; exit 1
