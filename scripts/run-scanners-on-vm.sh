@@ -152,10 +152,14 @@ run_latch() { # <nn>
 FV8_RT="$WORK/fv8-runtime"
 setup_fv8() {
   git submodule update --init --depth 1 tools/fv8
-  # Args match fv8-probe.yml's defaults: variant=fv8, v8-options=--no-lazy,
-  # snapshot=snapshot, fv8_fixes=none (FV8's patch exactly as released).
+  # variant=fv8, v8-options=--no-lazy, fv8_fixes=none (FV8's patch EXACTLY as released).
+  # node_snapshot=no-snapshot: builds with --without-node-snapshot, skipping the
+  # node_mksnapshot step that segfaults under FV8's released patch (documented crash).
+  # The snapshot setting doesn't change any environment property the probe observes.
+  # If the probe later crashes at RUN time (not build), escalate fv8_fixes to
+  # property-case or property-case+parser-reset (see fv8-probe.yml).
   [ -x "$FV8_RT/bin/node" ] || bash experiments/fv8/build-node-runtime.sh \
-    fv8 "$WORK/fv8-build" "$FV8_RT" "--no-lazy" snapshot none 2>&1 | tee "$WORK/fv8-build.log"
+    fv8 "$WORK/fv8-build" "$FV8_RT" "--no-lazy" no-snapshot none 2>&1 | tee "$WORK/fv8-build.log"
 }
 run_fv8() { # <nn>
   local nn="$1"; local id="$WORK/fv8-install-$nn" od="$WORK/fv8-out-$nn"; rm -rf "$id" "$od"; mkdir -p "$od"
