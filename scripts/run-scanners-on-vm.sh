@@ -129,8 +129,10 @@ setup_latch() {
   git submodule update --init --depth 1 tools/latch tools/npm-cli
   sudo apt-get install -y strace debootstrap
   if ! command -v apptainer >/dev/null; then
-    ver=1.3.6; deb="$WORK/apptainer_${ver}_amd64.deb"
-    curl -fsSL -o "$deb" "https://github.com/apptainer/apptainer/releases/download/v${ver}/apptainer_${ver}_amd64.deb"
+    ver=1.3.6
+    case "$(uname -m)" in aarch64|arm64) deb_arch=arm64;; *) deb_arch=amd64;; esac
+    deb="$WORK/apptainer_${ver}_${deb_arch}.deb"
+    curl -fsSL -o "$deb" "https://github.com/apptainer/apptainer/releases/download/v${ver}/apptainer_${ver}_${deb_arch}.deb"
     sudo apt-get install -y "$deb"
     [ -f /etc/apparmor.d/apptainer ] && sudo apparmor_parser -r /etc/apparmor.d/apptainer || true
   fi

@@ -1,0 +1,66 @@
+name: Collect - Scanners arm64 (GitHub substrate)
+
+# Run the analysis scanners at schemaVersion 3 on a GitHub Actions *arm64* runner
+# (ubuntu-24.04-arm), to add an aarch64 axis to the analysis class (which is
+# otherwise all x86_64) and close the architecture imbalance against the
+# legitimate class. Reuses scripts/run-scanners-on-vm.sh. Not every scanner is
+# expected to build on arm64 (gVisor images may be amd64-only, FV8 is heavy) —
+# the script isolates per-scanner failures, so whatever works gets committed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scanners:
+        description: "space-separated scanners to attempt on arm64"
+        default: "packj-trace latch openssf"
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    name: scanners arm64 (GHA)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Run scanners via the shared script (arm64)
+        shell: bash
+        env:
+          SCANNERS: ${{ github.event.inputs.scanners }}
+        run: |
+          set -o pipefail
+          echo "arch: $(uname -m)"
+          ./scripts/run-scanners-on-vm.sh 2>&1 | tail -n 400 || true
+          echo "=== per-scanner logs (full) ==="
+          for f in out/*.log; do [ -f "$f" ] && { echo "----- $f -----"; cat "$f"; }; done
+          echo "=== traces produced ==="; find out -name 'install-*.json' 2>/dev/null | sort
+
+      - name: Commit traces to main (rebase-retry)
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          find out -name 'install-*.json' 2>/dev/null | grep -q . \
+            || { echo "::error::no arm64 traces produced"; exit 1; }
+          DEST="collected/scanners-arm64-gha/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"
+          for d in out/*-vm-substrate-run-*/; do
+            ls "$d"install-*.json >/dev/null 2>&1 && cp -r "$d" "$DEST/" || true
+          done
+          git add "$DEST"
+          git commit -m "data: scanners arm64 GHA substrate (run ${GITHUB_RUN_ID})"
+          for i in $(seq 1 40); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
+              echo "pushed ($i)"; exit 0
+            fi
+            echo "contention retry $i"; sleep $((RANDOM % 10 + 3))
+          done
+          echo "::error::push failed after retries"; exit 1
