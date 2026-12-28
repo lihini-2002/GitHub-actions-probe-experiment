@@ -94,12 +94,31 @@ jobs:
           RUNS="${RUNS:-5}"
           for i in $(seq 1 "$RUNS"); do
             RUNDIR="$OUT/sandworm-boundary-run-$i"; mkdir -p "$RUNDIR"
-            echo "--- run $i/$RUNS ---"
+            echo "--- sandworm run $i/$RUNS ---"
             NPM_PROBE_OUTPUT_DIR="$RUNDIR" node import-entry.cjs 2>&1 | grep -iv '^\[npm-probing' || true
             NPM_PROBE_OUTPUT_DIR="$RUNDIR" BINPATH="$BIN" node exec-entry.cjs 2>&1 | grep -iv '^\[npm-probing' || true
             echo "  captured: $(find "$RUNDIR" -name 'install-*.json' | wc -l) trace(s)"
           done
           echo "=== activation.log ==="; cat "$ACT_LOG"
+
+          # MATCHED BASELINE ARM: identical bare-runner project WITHOUT Sandworm, same
+          # import+execute phases. This isolates the effect of adopting Sandworm on the
+          # very same substrate/privilege context (unprivileged GHA runner, directly on
+          # the VM), so any trace difference vs the sandworm arm is attributable to
+          # Sandworm alone (not to container/root context).
+          BASE="$RUNNER_TEMP/plain-app"
+          mkdir -p "$BASE" && cd "$BASE"
+          printf '{ "name": "plain-host-app", "version": "1.0.0", "private": true, "main": "index.cjs" }\n' > package.json
+          npm install "$TARBALL" --no-audit --no-fund 2>&1 | tail -2
+          BBIN="$BASE/node_modules/npm-probing-package/bin/probe.js"
+          for i in $(seq 1 "$RUNS"); do
+            RUNDIR="$OUT/baseline-run-$i"; mkdir -p "$RUNDIR"
+            echo "--- baseline run $i/$RUNS ---"
+            NPM_PROBE_OUTPUT_DIR="$RUNDIR" node -e "import('npm-probing-package').then(()=>{}).catch(e=>console.error('import ERR',e.message))" 2>&1 | grep -iv '^\[npm-probing' || true
+            NPM_PROBE_OUTPUT_DIR="$RUNDIR" node "$BBIN" 2>&1 | grep -iv '^\[npm-probing' || true
+            echo "  captured: $(find "$RUNDIR" -name 'install-*.json' | wc -l) trace(s)"
+          done
+          cd "$GITHUB_WORKSPACE"
           echo "=== phases captured ==="
           for f in $(find "$OUT" -name 'install-*.json' | sort); do
             echo "$f -> phase=$(node -e "console.log(JSON.parse(require('fs').readFileSync('$f')).phase)")"
@@ -118,6 +137,7 @@ jobs:
           git config user.email "probe-collector@users.noreply.github.com"
           mkdir -p "$DEST"
           cp -r out/sandworm-boundary-run-* "$DEST/" 2>/dev/null || true
+          cp -r out/baseline-run-* "$DEST/" 2>/dev/null || true
           cp out/activation.log "$DEST/" 2>/dev/null || true
           git add "$DEST"
           git commit -m "data: sandworm boundary control, GHA x86_64 substrate (run ${GITHUB_RUN_ID})"
