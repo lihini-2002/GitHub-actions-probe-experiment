@@ -82,15 +82,18 @@ jobs:
             rm -rf "$proj"; mkdir -p "$proj/out" "$proj/.npmcache"
             printf '{"name":"%s-app-%s","version":"1.0.0","private":true}\n' "$mode" "$i" > "$proj/package.json"
             local rundir="$OUT/${mode/plain/baseline}-run-$i"; mkdir -p "$rundir"
+            # Probe writes INSIDE the install project (the only path PMG's Landlock profile allows
+            # the install to write); we copy the trace out afterwards, outside the sandbox.
             ( cd "$proj"
               if [ "$mode" = "pmg" ]; then
-                NPM_PROBE_OUTPUT_DIR="$rundir" NPM_CONFIG_CACHE="$proj/.npmcache" \
-                  pmg --sandbox npm install "$TARBALL" --no-audit --no-fund 2>&1 | grep -iv '^\[npm-probing' | tail -6 || true
+                NPM_PROBE_OUTPUT_DIR="$proj/out" NPM_CONFIG_CACHE="$proj/.npmcache" \
+                  pmg --sandbox npm install "$TARBALL" --no-audit --no-fund 2>&1 | grep -iv '^\[npm-probing' | tail -8 || true
               else
-                NPM_PROBE_OUTPUT_DIR="$rundir" NPM_CONFIG_CACHE="$proj/.npmcache" \
+                NPM_PROBE_OUTPUT_DIR="$proj/out" NPM_CONFIG_CACHE="$proj/.npmcache" \
                   npm install "$TARBALL" --no-audit --no-fund 2>&1 | grep -iv '^\[npm-probing' | tail -3 || true
               fi
             )
+            cp "$proj/out"/install-*.json "$rundir/" 2>/dev/null || true
             echo "  ${mode} run $i: $(find "$rundir" -name 'install-*.json' | wc -l) trace(s)"
           }
 
