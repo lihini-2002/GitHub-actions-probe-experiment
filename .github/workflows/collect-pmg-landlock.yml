@@ -1,0 +1,128 @@
+name: Collect - PMG Landlock install sandbox (GitHub substrate)
+
+# NEW SCANNER FAMILY (different instrumentation architecture).
+#
+# SafeDep PMG (github.com/safedep/pmg) wraps a package-manager install and runs it under
+# an OS access policy. Its local sandbox is LANDLOCK (Linux 5.13+), with Bubblewrap as a
+# fallback, plus a seccomp filter + no_new_privs on the install process. This is a
+# DIFFERENT architecture from the ptrace/strace detonation sandboxes (OpenSSF/Packj/LATCH):
+# PMG does NOT set the ptrace tracer flag. The point of adding it is to test whether the
+# fingerprint generalises across instrumentation architectures. PMG only sandboxes the
+# INSTALL command (not runtime), so only the install phase is collected.
+#
+# Observed local tells (to be confirmed on this substrate against the matched baseline):
+#   seccomp mode 0 -> 2 (filter installed) · NoNewPrivs false -> true · `pmg` in the
+#   process ancestry · secret env vars scrubbed (GITHUB_TOKEN/GH_TOKEN/AWS_*/CLOUDSDK_*).
+#
+# Two paired arms on the same unprivileged ubuntu-24.04 runner so any difference is
+# attributable to PMG, not to privilege/context:
+#   pmg-run-*       : `pmg --sandbox npm install <probe>`  (PMG active)
+#   baseline-run-*  : plain `npm install <probe>`          (matched control)
+# Dummy secret env vars are seeded on the step so the env-scrub tell is observable safely
+# (the probe records variable PRESENCE/COUNT only, never values).
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "install repetitions per arm"
+        default: "5"
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    name: pmg landlock (GHA)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PMG_DISABLE_TELEMETRY: "true"
+      # Seeded DUMMY secrets (not real) so PMG's env-scrub is observable; probe records presence only.
+      # (GITHUB_TOKEN is left untouched so the commit step's push credential is unaffected.)
+      GH_TOKEN: "dummy-not-a-real-secret"
+      AWS_ACCESS_KEY_ID: "DUMMYAKIAEXAMPLE0000"
+      AWS_SECRET_ACCESS_KEY: "dummy-not-a-real-secret-value-0000000000"
+      CLOUDSDK_AUTH_ACCESS_TOKEN: "dummy-not-a-real-token"
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Install PMG and show sandbox driver
+        shell: bash
+        run: |
+          set -o pipefail
+          npm install -g @safedep/pmg --no-audit --no-fund 2>&1 | tail -3
+          echo "pmg version: $(pmg version 2>&1 | grep -i version | head -1)"
+          echo "=== pmg sandbox doctor ==="; pmg sandbox doctor 2>&1 | head -20 || true
+
+      - name: Collect probe install traces (PMG arm + matched baseline arm)
+        shell: bash
+        env:
+          RUNS: ${{ github.event.inputs.runs }}
+        run: |
+          set -o pipefail
+          echo "arch: $(uname -m)  node: $(node -v)  npm: $(npm -v)  user: $(id -un) uid=$(id -u)  kernel: $(uname -r)"
+          TARBALL="$PWD/packages/npm-probing-package-0.2.0.tgz"
+          [ -f "$TARBALL" ] || { echo "::error::probe tarball missing"; exit 1; }
+          OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
+          PROV="$OUT/pmg-provenance.log"; : > "$PROV"
+          RUNS="${RUNS:-5}"
+
+          run_install () { # $1=mode(pmg|plain) $2=index
+            local mode="$1" i="$2"
+            local proj="$RUNNER_TEMP/${mode}-$i"
+            rm -rf "$proj"; mkdir -p "$proj/out" "$proj/.npmcache"
+            printf '{"name":"%s-app-%s","version":"1.0.0","private":true}\n' "$mode" "$i" > "$proj/package.json"
+            local rundir="$OUT/${mode/plain/baseline}-run-$i"; mkdir -p "$rundir"
+            ( cd "$proj"
+              if [ "$mode" = "pmg" ]; then
+                NPM_PROBE_OUTPUT_DIR="$rundir" NPM_CONFIG_CACHE="$proj/.npmcache" \
+                  pmg --sandbox npm install "$TARBALL" --no-audit --no-fund 2>&1 | grep -iv '^\[npm-probing' | tail -6 || true
+              else
+                NPM_PROBE_OUTPUT_DIR="$rundir" NPM_CONFIG_CACHE="$proj/.npmcache" \
+                  npm install "$TARBALL" --no-audit --no-fund 2>&1 | grep -iv '^\[npm-probing' | tail -3 || true
+              fi
+            )
+            echo "  ${mode} run $i: $(find "$rundir" -name 'install-*.json' | wc -l) trace(s)"
+          }
+
+          echo "--- PMG arm ---"
+          for i in $(seq 1 "$RUNS"); do run_install pmg "$i"; done
+          echo "=== pmg sandbox explain --last (scrubbed vars / violations) ===" | tee -a "$PROV"
+          pmg sandbox explain --last 2>&1 | tee -a "$PROV" | head -40 || true
+          pmg sandbox doctor 2>&1 >> "$PROV" || true
+
+          echo "--- baseline arm ---"
+          for i in $(seq 1 "$RUNS"); do run_install plain "$i"; done
+
+          echo "=== phase check ==="
+          for f in $(find "$OUT" -name 'install-*.json' | sort); do
+            echo "$(dirname "$f" | xargs basename) $(node -e "console.log('phase='+JSON.parse(require('fs').readFileSync('$f')).phase)")"
+          done
+
+      - name: Commit traces to main (rebase-retry)
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          find out -name 'install-*.json' 2>/dev/null | grep -q . \
+            || { echo "::error::no PMG traces produced"; exit 1; }
+          DEST="collected/pmg-landlock-gha/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"
+          cp -r out/pmg-run-* out/baseline-run-* "$DEST/" 2>/dev/null || true
+          cp out/pmg-provenance.log "$DEST/" 2>/dev/null || true
+          git add "$DEST"
+          git commit -m "data: PMG Landlock install sandbox, GHA x86_64 (run ${GITHUB_RUN_ID})"
+          for i in $(seq 1 40); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
+              echo "pushed ($i)"; exit 0
+            fi
+            echo "contention retry $i"; sleep $((RANDOM % 10 + 3))
+          done
+          echo "::error::push failed after retries"; exit 1
