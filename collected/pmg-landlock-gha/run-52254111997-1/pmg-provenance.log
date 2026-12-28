@@ -1,12 +1,0 @@
-=== pmg sandbox explain --last (scrubbed vars / violations) ===
- NotFound   no violations cached yet — run a sandboxed command first
- → Run a sandboxed package manager command first, then retry `pmg sandbox explain --last`.
-Checking the landlock driver, which PMG uses on this host. Use --driver to check another driver.
-
-Sandbox Diagnostics
---------------------
-STATUS  CHECK                     SUMMARY                                                      FIX
-OK      Landlock ABI              Landlock ABI V8                                              —
-OK      AppArmor user namespaces  Unprivileged user namespaces are not restricted by AppArmor  —
-OK      Landlock canary           landlock correctly blocked canary read                       —
-OK      Exec network path         confined to the proxy (landlock)                             —
