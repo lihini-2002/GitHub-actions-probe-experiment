@@ -56,6 +56,11 @@ jobs:
           set -o pipefail
           npm install -g @safedep/pmg --no-audit --no-fund 2>&1 | tail -3
           echo "pmg version: $(pmg version 2>&1 | grep -i version | head -1)"
+          # ubuntu-24.04 restricts unprivileged user namespaces (AppArmor), which blocks PMG's
+          # Landlock/Bubblewrap driver from setting up its uid map. Relax it for this run (we have
+          # sudo on the runner). Applied before BOTH arms so the kernel state is identical for each;
+          # this sysctl is not among the ~200 properties the probe reads, so it is not a confound.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           echo "=== pmg sandbox doctor ==="; pmg sandbox doctor 2>&1 | head -20 || true
 
       - name: Collect probe install traces (PMG arm + matched baseline arm)
