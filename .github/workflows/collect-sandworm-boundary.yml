@@ -1,0 +1,130 @@
+name: Collect - Sandworm boundary control (GitHub substrate)
+
+# BOUNDARY CONTROL (not a detonation-sandbox scanner family).
+#
+# Sandworm Guard (@sandworm/guard) is an *in-process* JavaScript runtime guard:
+# it monkey-patches Node core APIs (fs/net/child_process) inside the app process.
+# Unlike OpenSSF/Packj/LATCH/FV8/Pack-A-Mal it uses NO OS-level instrumentation
+# (no ptrace tracer, no dropped capabilities, no seccomp, no strace/gdb ancestor,
+# no sandbox PID1/cgroup/overlay/Docker marker). It is therefore expected to be
+# INVISIBLE to an environment-fingerprinting probe, which reads OS-level state and
+# dependency *counts* (not dependency names). This run collects the probe's trace
+# from a project that adopts Sandworm exactly as its docs prescribe, on the same
+# ubuntu-24.04 x86_64 substrate as the v3 scanner runs, so the trace can be compared
+# directly against the legitimate / developer-host class.
+#
+# Provenance note: @sandworm/guard 2.0.0's init() refuses to activate unless it
+# attributes the caller to the "root" application module; its self-exclusion list
+# ships the predecessor name ("@sandworm/audit") rather than "@sandworm/guard", so
+# programmatic activation from app code does not fire in the published build, and
+# the sanctioned test-runner plugins (@sandworm/mocha, @sandworm/jest) are not on
+# npm. We adopt it per the documented first-line pattern and LOG the activation
+# status for each run (activation.log). The probe's observations are identical
+# whether or not the guard activates, because the probe has no mechanism to observe
+# in-process monkey-patching — which is precisely the boundary-control point.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "probe repetitions"
+        default: "5"
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    name: sandworm boundary (GHA)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Run probe inside a Sandworm-adopting project
+        shell: bash
+        env:
+          RUNS: ${{ github.event.inputs.runs }}
+        run: |
+          set -o pipefail
+          echo "arch: $(uname -m)  node: $(node -v)  npm: $(npm -v)  user: $(id -un) uid=$(id -u)"
+          TARBALL="$PWD/packages/npm-probing-package-0.2.0.tgz"
+          [ -f "$TARBALL" ] || { echo "::error::probe tarball missing"; exit 1; }
+
+          APP="$RUNNER_TEMP/guarded-app"
+          mkdir -p "$APP" && cd "$APP"
+          printf '{ "name": "guarded-host-app", "version": "1.0.0", "private": true, "main": "index.cjs" }\n' > package.json
+          # Adopt the probe (as the analysed dependency) and Sandworm (the guard).
+          # NPM_PROBE_OUTPUT_DIR is left UNSET here so the install-phase postinstall
+          # trace (an unguarded npm install, not a Sandworm scenario) is not captured.
+          npm install "$TARBALL" @sandworm/guard --no-audit --no-fund 2>&1 | tail -4
+          echo "sandworm version: $(node -e "console.log(require('@sandworm/guard/package.json').version)")"
+          BIN="$APP/node_modules/npm-probing-package/bin/probe.js"
+
+          # Sandworm-adopting entries: init() as the documented first line, then the
+          # runtime phase. We record whether the guard actually activated.
+          cat > import-entry.cjs <<'JS'
+          const sw = require('@sandworm/guard');
+          Promise.resolve(sw.init({ devMode: true }))
+            .then(() => import('npm-probing-package'))
+            .then(() => {
+              const h = (sw.getHistory && sw.getHistory()) || [];
+              require('node:fs').appendFileSync(process.env.ACT_LOG,
+                `import  active=${h.length > 0} history=${h.length}\n`);
+            })
+            .catch((e) => console.error('import ERR', e.message));
+          JS
+          cat > exec-entry.cjs <<'JS'
+          const sw = require('@sandworm/guard');
+          Promise.resolve(sw.init({ devMode: true }))
+            .then(() => {
+              const h = (sw.getHistory && sw.getHistory()) || [];
+              try { require('node:fs').appendFileSync(process.env.ACT_LOG,
+                `execute active=${h.length > 0} history=${h.length}\n`); } catch (_) {}
+              return import(process.env.BINPATH); // bin runs execute phase then exit(0)
+            })
+            .catch((e) => console.error('exec ERR', e.message));
+          JS
+
+          OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
+          export ACT_LOG="$OUT/activation.log"; : > "$ACT_LOG"
+          RUNS="${RUNS:-5}"
+          for i in $(seq 1 "$RUNS"); do
+            RUNDIR="$OUT/sandworm-boundary-run-$i"; mkdir -p "$RUNDIR"
+            echo "--- run $i/$RUNS ---"
+            NPM_PROBE_OUTPUT_DIR="$RUNDIR" node import-entry.cjs 2>&1 | grep -iv '^\[npm-probing' || true
+            NPM_PROBE_OUTPUT_DIR="$RUNDIR" BINPATH="$BIN" node exec-entry.cjs 2>&1 | grep -iv '^\[npm-probing' || true
+            echo "  captured: $(find "$RUNDIR" -name 'install-*.json' | wc -l) trace(s)"
+          done
+          echo "=== activation.log ==="; cat "$ACT_LOG"
+          echo "=== phases captured ==="
+          for f in $(find "$OUT" -name 'install-*.json' | sort); do
+            echo "$f -> phase=$(node -e "console.log(JSON.parse(require('fs').readFileSync('$f')).phase)")"
+          done
+
+      - name: Commit traces to main (rebase-retry)
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          find out -name 'install-*.json' 2>/dev/null | grep -q . \
+            || { echo "::error::no sandworm traces produced"; exit 1; }
+          DEST="collected/sandworm-boundary-gha/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git config user.name "probe-collector[bot]"
+          git config user.email "probe-collector@users.noreply.github.com"
+          mkdir -p "$DEST"
+          cp -r out/sandworm-boundary-run-* "$DEST/" 2>/dev/null || true
+          cp out/activation.log "$DEST/" 2>/dev/null || true
+          git add "$DEST"
+          git commit -m "data: sandworm boundary control, GHA x86_64 substrate (run ${GITHUB_RUN_ID})"
+          for i in $(seq 1 40); do
+            if git pull --rebase origin main && git -c push.negotiate=true push origin HEAD:main; then
+              echo "pushed ($i)"; exit 0
+            fi
+            echo "contention retry $i"; sleep $((RANDOM % 10 + 3))
+          done
+          echo "::error::push failed after retries"; exit 1
