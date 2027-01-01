@@ -89,6 +89,11 @@ jobs:
           for i in 1 2 3 4 5; do
             W="$RUNNER_TEMP/work-$i"; rm -rf "$W"; mkdir -p "$W/package"
             tar -xzf "$GITHUB_WORKSPACE/packages/npm-probing-package-0.2.0.tgz" -C "$W/package" --strip-components=1
+            # ProfMal's GraalVM runtime is Node.js 18.14, whose fs/promises has no statfs; the probe
+            # already treats a missing statfs as unsupported, but its static named import fails to
+            # link. Import the namespace instead (the only change; disclosed).
+            sed -i "s#^import { statfs, open, unlink } from 'node:fs/promises';#import * as fsp from 'node:fs/promises'; const { open, unlink } = fsp; const statfs = fsp.statfs;#" "$W/package/src/probes/filesystem.js"
+            grep -n "fsp" "$W/package/src/probes/filesystem.js" | head -2
             # entries as ProfMal's PackageJson computes them: install-script files, main (default
             # index.js, dropped if missing), bin scripts
             ENTRIES=$(python3 - "$W/package" <<'EOF'
