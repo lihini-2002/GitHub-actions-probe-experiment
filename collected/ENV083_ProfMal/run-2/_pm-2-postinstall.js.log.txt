@@ -1,0 +1,20 @@
+[32m2027-01-01 08:01:32.435[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_container_context[0m:[36m40[0m - [1mUsing cached image with tag: dynamic_env:latest[0m
+[32m2027-01-01 08:01:32.493[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m80[0m - [1m[Docker] npm install execution: npm install --omit=dev --registry https://registry.npmmirror.com// (workdir: /app)[0m
+[32m2027-01-01 08:01:32.754[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m103[0m - [1mnpm install: 
+up to date, audited 1 package in 189ms
+
+found 0 vulnerabilities
+[0m
+[32m2027-01-01 08:01:32.754[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m105[0m - [1mnpm install: npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'npm-probing-package@0.2.0',
+npm warn EBADENGINE   required: { node: '>=22' },
+npm warn EBADENGINE   current: { node: 'v20.19.0', npm: '10.8.2' }
+npm warn EBADENGINE }
+[0m
+[32m2027-01-01 08:01:32.754[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m109[0m - [1mDocker npm install execution finished successfully.[0m
+[32m2027-01-01 08:01:32.754[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m80[0m - [1m[Docker] dynamic info execution: jelly scripts/postinstall.js -d /jelly_out/cg.json --basedir /app (workdir: /app)[0m
+[32m2027-01-01 08:01:37.162[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m103[0m - [1mdynamic info: Generating dynamic call graph
+Dynamic call graph written to /jelly_out/cg.json
+[0m
+[32m2027-01-01 08:01:37.162[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m109[0m - [1mDocker dynamic info execution finished successfully.[0m
+[32m2027-01-01 08:01:47.210[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mpreprocess_api_call_info[0m:[36m603[0m - [1mProcessed data saved[0m
