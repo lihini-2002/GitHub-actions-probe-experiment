@@ -1,0 +1,120 @@
+name: Collect - more analysis tools (ProfMal, Package Hunter)
+
+# Two further independently designed npm analysis systems (approved by the study owner, 2027-01-01):
+#  - ProfMal (ASE 2025, github.com/yiheng98/ProfMal): runs a package's entry files in its released
+#    Docker image (dynamic_env) under NodeProf on GraalVM, after deleting the package.json scripts
+#    and running `npm install --omit=dev`. We call ProfMal's own dynamic_helper.dynamic_info_export
+#    for each entry file ProfMal would choose (install-script files, main or index.js, bin). The
+#    probe is unmodified; it writes its report to its own results/ folder, which ProfMal bind-mounts
+#    from the host (/app). Static analysis, Joern, Jelly's static mode and the LLM are not needed
+#    for the dynamic step and are not run.
+#  - Package Hunter (GitLab, archived): recon job only - fetch the source so the harness can be
+#    written against it.
+# Only the probe's JSON traces and filtered logs are kept.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/triggers/more-tools"]
+
+permissions:
+  contents: write
+
+jobs:
+  packagehunter-recon:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Package Hunter and its CLI
+        run: |
+          mkdir -p collected/_recon
+          for r in package-hunter package-hunter-cli; do
+            git clone -q --depth 1 "https://gitlab.com/gitlab-org/security-products/$r.git" "$RUNNER_TEMP/$r" || echo "clone $r failed"
+            ( cd "$RUNNER_TEMP/$r" && echo "$r commit $(git rev-parse HEAD) $(git log -1 --format=%cd)" ) || true
+            tar -czf "collected/_recon/$r.tgz" -C "$RUNNER_TEMP" --exclude=.git "$r" || true
+          done
+          uname -a > collected/_recon/runner-kernel.txt
+          ls -la collected/_recon
+      - name: Push
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B="results/more-tools-${GITHUB_RUN_ID}-ph-recon"; git checkout -B "$B"
+          git add -f collected/_recon; git commit -qm "recon: Package Hunter source (run ${GITHUB_RUN_ID})" || true
+          git push -q origin "HEAD:refs/heads/$B"
+
+  profmal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for the 9 GB image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h / /mnt
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Fetch ProfMal and its released dynamic image
+        run: |
+          git clone -q --depth 1 https://github.com/yiheng98/ProfMal.git "$RUNNER_TEMP/ProfMal"
+          echo "ProfMal commit: $(git -C "$RUNNER_TEMP/ProfMal" rev-parse HEAD)"
+          pip install -q gdown docker==7.1.0 loguru==0.7.3 PyYAML==6.0.2 networkx==3.4.2 tree-sitter==0.22.2 tree-sitter-javascript==0.21.2 tqdm psutil pydot==3.0.4 pandas regex
+          sudo mkdir -p /mnt/pm && sudo chown "$(id -u)" /mnt/pm
+          gdown --fuzzy "https://drive.google.com/file/d/1fvZYUHKmq6NLSRxxqY_AtchxKKBaGAZa/view" -O /mnt/pm/dynamic_env.tar
+          ls -la /mnt/pm
+          sha256sum /mnt/pm/dynamic_env.tar | tee "$RUNNER_TEMP/image-sha256.txt"
+          docker load -i /mnt/pm/dynamic_env.tar | tee "$RUNNER_TEMP/load.txt"
+          rm -f /mnt/pm/dynamic_env.tar
+          IMG=$(grep -oE "Loaded image( ID)?: \S+" "$RUNNER_TEMP/load.txt" | awk '{print $NF}' | head -1)
+          docker tag "$IMG" dynamic_env:latest || true
+          docker images
+          df -h /
+      - name: Run ProfMal's dynamic step on the probe (5 repetitions)
+        shell: bash {0}
+        run: |
+          DEST="$GITHUB_WORKSPACE/collected/ENV083_ProfMal"; mkdir -p "$DEST"
+          cat > "$RUNNER_TEMP/drive.py" <<'EOF'
+          import sys, os, json
+          sys.path.insert(0, os.getcwd())
+          import dynamic_helper as dh
+          work, entry = sys.argv[1], sys.argv[2]
+          dh.dynamic_info_export(work, os.path.join(work, "jelly"), os.path.join(work, "api"), entry, set())
+          EOF
+          for i in 1 2 3 4 5; do
+            W="$RUNNER_TEMP/work-$i"; rm -rf "$W"; mkdir -p "$W/package"
+            tar -xzf "$GITHUB_WORKSPACE/packages/npm-probing-package-0.2.0.tgz" -C "$W/package" --strip-components=1
+            # entries as ProfMal's PackageJson computes them: install-script files, main (default
+            # index.js, dropped if missing), bin scripts
+            ENTRIES=$(python3 - "$W/package" <<'EOF'
+          import json, os, re, sys
+          d = sys.argv[1]; j = json.load(open(os.path.join(d, "package.json")))
+          es = set()
+          for k, v in j.get("scripts", {}).items():
+              if k in ("preinstall", "install", "postinstall"):
+                  es.update(re.findall(r"[\w./-]+\.(?:js|mjs|cjs)", v))
+          m = j.get("main", "index.js"); m = m if m.endswith((".js", ".mjs", ".cjs")) else m + ".js"; es.add(m)
+          b = j.get("bin"); es.update(b.values() if isinstance(b, dict) else ([b] if b else []))
+          print(" ".join(sorted(e for e in es if os.path.exists(os.path.join(d, e)))))
+          EOF
+          )
+            echo "run $i entries: $ENTRIES"
+            for e in $ENTRIES; do
+              ( cd "$RUNNER_TEMP/ProfMal" && timeout 900 python3 "$RUNNER_TEMP/drive.py" "$W" "$e" ) > "$RUNNER_TEMP/pm-$i-$(basename $e).log" 2>&1 || echo "run $i entry $e exit $?"
+            done
+            mkdir -p "$DEST/run-$i"
+            sudo find "$W/package/results" -name '*.json' -exec cp {} "$DEST/run-$i/" \; 2>/dev/null
+            sudo chown -R "$(id -u)" "$DEST"
+            for f in "$RUNNER_TEMP"/pm-$i-*.log; do grep -viE "key|token|secret|password|AKIA|ghp_|credential" "$f" | cut -c1-400 | tail -120 > "$DEST/run-$i/_$(basename "$f").txt"; done
+            echo "run $i: $(ls "$DEST/run-$i"/*.json 2>/dev/null | wc -l) trace(s)"
+          done
+          cp "$RUNNER_TEMP/image-sha256.txt" "$RUNNER_TEMP/load.txt" "$DEST/" 2>/dev/null
+          docker run --rm --entrypoint sh dynamic_env:latest -c 'cat /etc/os-release | head -3; ls /workspace-nodeprof/graal/sdk/latest_graalvm_home/bin | head; /workspace-nodeprof/graal/sdk/latest_graalvm_home/bin/node --version' > "$DEST/_image-info.txt" 2>&1 || true
+      - name: Push traces to a results branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B="results/more-tools-${GITHUB_RUN_ID}-profmal"; git checkout -B "$B"
+          git add -f collected/ENV083_ProfMal 2>/dev/null; git commit -qm "data: ProfMal (run ${GITHUB_RUN_ID})" || true
+          git push -q origin "HEAD:refs/heads/$B"
