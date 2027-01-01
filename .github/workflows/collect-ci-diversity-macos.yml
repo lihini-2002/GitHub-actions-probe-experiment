@@ -1,0 +1,63 @@
+name: Collect - CI diversity macOS retry (v3 probe)
+
+# Adds hosted-CI environments beyond the ubuntu-24.04 default, with emphasis on non-Linux images,
+# using the committed v3 probe tarball. Each job: RUNS fresh projects; in each, npm install runs the
+# postinstall (install phase), then the module is imported (import) and the bin is run (execute).
+# No npm_config_foreground_scripts (that flag is a kit artefact). Results go to one branch per job.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/triggers/ci-diversity-macos"]
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    name: ${{ matrix.env_id }} ${{ matrix.env_name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { env_id: ENV076, env_name: github-actions-macos-14-arm,      runner: macos-14 }
+          - { env_id: ENV080, env_name: github-actions-macos-15-intel,    runner: macos-15-intel }
+    env:
+      RUNS: "3"
+      ENV_ID: ${{ matrix.env_id }}
+      ENV_NAME: ${{ matrix.env_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Probe in fresh projects (install, import, execute)
+        shell: bash
+        run: |
+          set -u
+          TGZ="$GITHUB_WORKSPACE/packages/npm-probing-package-0.2.0.tgz"
+          DEST="$GITHUB_WORKSPACE/collected/${ENV_ID}_${ENV_NAME}"
+          TMPR="$(node -e "console.log(require('path').join(require('os').tmpdir(),'npm-probing-package-results'))")"
+          for i in $(seq 1 "$RUNS"); do
+            P="$RUNNER_TEMP/proj-$i"; rm -rf "$P" "$TMPR"; mkdir -p "$P"; cd "$P"
+            npm init -y >/dev/null
+            npm install "$TGZ" --no-audit --no-fund || echo "::warning::install failed run $i"
+            node --input-type=module -e "await import('npm-probing-package')" || echo "::warning::import failed run $i"
+            npx --no-install npm-probing-package || echo "::warning::execute failed run $i"
+            OUT="$DEST/run-${GITHUB_RUN_ID}-$i"; mkdir -p "$OUT"
+            find "$P/node_modules/npm-probing-package" "$TMPR" -name 'install-*.json' -exec cp {} "$OUT/" \; 2>/dev/null || true
+            echo "run $i: $(ls "$OUT"/install-*.json 2>/dev/null | wc -l) trace(s)"
+            { echo "env=$ENV_ID $ENV_NAME runner=${{ matrix.runner }} os=$RUNNER_OS arch=$RUNNER_ARCH node=$(node -v) npm=$(npm -v) run=$GITHUB_RUN_ID"; } > "$OUT/context.txt"
+          done
+          cd "$GITHUB_WORKSPACE"
+      - name: Push traces to a results branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B="results/ci-diversity-${GITHUB_RUN_ID}-${ENV_ID}"
+          git checkout -B "$B"
+          git add -f collected
+          git commit -qm "data: ${ENV_ID} ${ENV_NAME} (run ${GITHUB_RUN_ID})" || { echo "nothing to commit"; exit 0; }
+          git push -q origin "HEAD:refs/heads/$B"
