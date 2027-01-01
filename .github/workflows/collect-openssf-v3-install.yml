@@ -64,7 +64,7 @@ jobs:
             else
               echo "::warning::run $nn: no file-write results"
             fi
-            cp "$RD/run.log" "$OUT/_openssf-run.log"
+            tail -n 200 "$RD/run.log" > "$OUT/_openssf-run-tail.log"; ls -la "$RD/writes" > "$OUT/_writes-listing.txt" 2>&1; du -sh "$RD"/* > "$OUT/_sizes.txt" 2>&1
             echo "run $nn: $(ls "$OUT"/install-*.json 2>/dev/null | wc -l) trace(s)"
             for f in "$OUT"/install-*.json; do [ -f "$f" ] && node -e "const d=require('$f');console.log('   ',require('path').basename('$f'),'phase=',d.phase,'schema=',d.schemaVersion)"; done
           done
@@ -82,6 +82,7 @@ jobs:
           git status --short | head -20
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "results/openssf-v3-install-${GITHUB_RUN_ID}"
+          find collected -size +50M -print -delete
           git add -f collected/openssf-v3-install
           git commit -m "collect: OpenSSF v3 install-phase traces (run ${GITHUB_RUN_ID})" || echo "nothing to commit"
           git push origin "HEAD:refs/heads/results/openssf-v3-install-${GITHUB_RUN_ID}"
