@@ -1,0 +1,20 @@
+[SANDBOX] Building Docker image...
+ERROR: failed to build: unable to prepare context: path "/opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/muaddib-scanner/docker" not found
+[SANDBOX] Docker build failed.
+[SANDBOX] Analyzing "npm-probing-package" in isolated container (mode: permissive, runtime: docker, canary: on, local, runs: 3, slots: 1/3)...
+[SANDBOX] Run 1/3 (immediate)...
+[SANDBOX] Run output: package=npm-probing-package stdout_bytes=0 stderr_bytes=284
+[SANDBOX] Docker error (exit 125): Unable to find image 'muaddib-sandbox:latest' locally
+[SANDBOX] INCONCLUSIVE run: container_exit - Container exited with code 125 without a report | package: npm-probing-package | evidence: Unable to find image 'muaddib-sandbox:latest' locally
+[SANDBOX] Run 2/3 (72h offset)...
+[SANDBOX] Run output: package=npm-probing-package stdout_bytes=0 stderr_bytes=284
+[SANDBOX] Docker error (exit 125): Unable to find image 'muaddib-sandbox:latest' locally
+[SANDBOX] INCONCLUSIVE run: container_exit - Container exited with code 125 without a report | package: npm-probing-package | evidence: Unable to find image 'muaddib-sandbox:latest' locally
+[SANDBOX] Run 3/3 (7d offset)...
+[SANDBOX] Run output: package=npm-probing-package stdout_bytes=0 stderr_bytes=284
+[SANDBOX] Docker error (exit 125): Unable to find image 'muaddib-sandbox:latest' locally
+[SANDBOX] INCONCLUSIVE run: container_exit - Container exited with code 125 without a report | package: npm-probing-package | evidence: Unable to find image 'muaddib-sandbox:latest' locally
+
+[SANDBOX] Score: -1/100 — INCONCLUSIVE
+[SANDBOX] 1 finding(s):
+  [MEDIUM] sandbox_incomplete: All 3 runs inconclusive: Container exited with code 125 without a report - behavioral analysis incomplete
