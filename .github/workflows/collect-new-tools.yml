@@ -51,8 +51,9 @@ jobs:
           for i in 1 2 3 4 5; do
             O="$RUNNER_TEMP/out-$i"; mkdir -p "$O"; chmod 777 "$O"
             PROBE_OUT_MOUNT="$O:/probe-out" timeout 900 muaddib sandbox "$RUNNER_TEMP/pkg" --local > "$RUNNER_TEMP/mu-$i.log" 2>&1 || echo "run $i exit $?"
-            grep -iE "error|docker|sandbox" "$RUNNER_TEMP/mu-$i.log" | grep -viE "key|token|secret|password" | head -5 || true
             mkdir -p "$DEST/run-$i"; cp "$O"/install-*.json "$DEST/run-$i/" 2>/dev/null || true
+            grep -viE "key|token|secret|password|AKIA|ghp_|credential" "$RUNNER_TEMP/mu-$i.log" | cut -c1-300 | head -120 > "$DEST/run-$i/_muaddib-log-filtered.txt" || true
+            ls -la "$O" > "$DEST/run-$i/_out-listing.txt" 2>&1
             echo "run $i: $(ls "$DEST/run-$i"/install-*.json 2>/dev/null | wc -l) trace(s)"
           done
       - name: Push traces to a results branch
@@ -74,6 +75,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - name: Probe in fresh projects under Harden-Runner
+        shell: bash {0}
         run: |
           TGZ="$GITHUB_WORKSPACE/packages/npm-probing-package-0.2.0.tgz"; DEST="$GITHUB_WORKSPACE/collected/ENV082_Harden-Runner"
           TMPR="$(node -e "console.log(require('path').join(require('os').tmpdir(),'npm-probing-package-results'))")"
@@ -82,7 +84,7 @@ jobs:
             npm install "$TGZ" --no-audit --no-fund >/dev/null 2>&1 || echo "install failed $i"
             node --input-type=module -e "await import('npm-probing-package')" >/dev/null 2>&1 || true
             npx --no-install npm-probing-package >/dev/null 2>&1 || true
-            mkdir -p "$DEST/run-$i"; find "$P/node_modules/npm-probing-package" "$TMPR" -name 'install-*.json' -exec cp {} "$DEST/run-$i/" \; 2>/dev/null
+            mkdir -p "$DEST/run-$i"; find "$P/node_modules/npm-probing-package" "$TMPR" -name 'install-*.json' -exec cp {} "$DEST/run-$i/" \; 2>/dev/null || true
             echo "run $i: $(ls "$DEST/run-$i"/install-*.json 2>/dev/null | wc -l) trace(s)"
           done
       - name: Push traces to a results branch
