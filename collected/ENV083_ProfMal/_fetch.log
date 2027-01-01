@@ -1,0 +1,55 @@
++ git clone -q --depth 1 https://github.com/yiheng98/ProfMal.git /home/runner/work/_temp/ProfMal
++ echo 'clone exit 0'
+clone exit 0
+++ git -C /home/runner/work/_temp/ProfMal rev-parse HEAD
++ echo 'ProfMal commit: e22d2adb1681d9c13a3cfdcc2fdf302f1f0545db'
+ProfMal commit: e22d2adb1681d9c13a3cfdcc2fdf302f1f0545db
++ pip install -q gdown docker==7.1.0 loguru==0.7.3 PyYAML==6.0.2 networkx==3.4.2 tree-sitter==0.22.2 tree-sitter-javascript==0.21.2 tqdm psutil pydot==3.0.4 pandas regex
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
++ echo 'pip exit 0'
+pip exit 0
++ sudo mkdir -p /mnt/pm
+++ id -u
++ sudo chown 1001 /mnt/pm
++ gdown --fuzzy https://drive.google.com/file/d/1fvZYUHKmq6NLSRxxqY_AtchxKKBaGAZa/view -O /mnt/pm/dynamic_env.tar
+usage: gdown [-h] [-V] [-O OUTPUT] [-q] [--proxy PROXY] [--speed SPEED]
+             [--cookies FILE] [--cookies-from-browser BROWSER] [--no-cookies]
+             [--no-check-certificate] [--continue] [--clobber] [--retries N]
+             [--folder] [--json] [--format FORMAT] [--user-agent USER_AGENT]
+             [--timeout SECONDS]
+             url_or_id
+gdown: error: unrecognized arguments: --fuzzy
++ echo 'gdown exit 2'
+gdown exit 2
++ ls -la /mnt/pm
+total 8
+drwxr-xr-x 2 runner root 4096 Jan  1 07:40 .
+drwxr-xr-x 3 root   root 4096 Jan  1 07:40 ..
++ file /mnt/pm/dynamic_env.tar
+/mnt/pm/dynamic_env.tar: cannot open `/mnt/pm/dynamic_env.tar' (No such file or directory)
++ head -c 300 /mnt/pm/dynamic_env.tar
++ strings
++ head
+head: cannot open '/mnt/pm/dynamic_env.tar' for reading: No such file or directory
++ sha256sum /mnt/pm/dynamic_env.tar
++ tee /home/runner/work/_temp/image-sha256.txt
+sha256sum: /mnt/pm/dynamic_env.tar: No such file or directory
++ docker load -i /mnt/pm/dynamic_env.tar
++ tee /home/runner/work/_temp/load.txt
+open /mnt/pm/dynamic_env.tar: no such file or directory
++ echo 'load exit 1'
+load exit 1
++ rm -f /mnt/pm/dynamic_env.tar
+++ grep -oE 'Loaded image( ID)?: \S+' /home/runner/work/_temp/load.txt
+++ awk '{print $NF}'
+++ head -1
++ IMG=
++ docker tag '' dynamic_env:latest
+Error parsing reference: "" is not a valid repository/tag: invalid reference format
++ docker images
+REPOSITORY   TAG       IMAGE ID   CREATED   SIZE
++ df -h /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   41G  104G  29% /
