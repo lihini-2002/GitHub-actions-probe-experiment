@@ -75,11 +75,13 @@ jobs:
            "package":"npm-probing-package 0.2.0 (schemaVersion 3), local tarball"}
           META
 
-      - name: Commit recovered traces (rebase-retry)
+      - name: Push recovered traces to a results branch
+        if: always()
         run: |
+          set -x
+          git status --short | head -20
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add collected/openssf-v3-install
-          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
-          git commit -m "collect: OpenSSF v3 install-phase traces (run ${GITHUB_RUN_ID})"
-          for i in 1 2 3 4 5; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep $((i*5)); done
-          exit 1
+          git checkout -B "results/openssf-v3-install-${GITHUB_RUN_ID}"
+          git add -f collected/openssf-v3-install
+          git commit -m "collect: OpenSSF v3 install-phase traces (run ${GITHUB_RUN_ID})" || echo "nothing to commit"
+          git push origin "HEAD:refs/heads/results/openssf-v3-install-${GITHUB_RUN_ID}"
