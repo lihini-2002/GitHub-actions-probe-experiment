@@ -1,0 +1,29 @@
+[32m2027-01-01 07:52:08.005[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_container_context[0m:[36m40[0m - [1mUsing cached image with tag: dynamic_env:latest[0m
+[32m2027-01-01 07:52:08.104[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m80[0m - [1m[Docker] npm install execution: npm install --omit=dev --registry https://registry.npmmirror.com// (workdir: /app)[0m
+[32m2027-01-01 07:52:08.517[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m103[0m - [1mnpm install: 
+up to date, audited 1 package in 304ms
+
+found 0 vulnerabilities
+[0m
+[32m2027-01-01 07:52:08.517[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m105[0m - [1mnpm install: npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'npm-probing-package@0.2.0',
+npm warn EBADENGINE   required: { node: '>=22' },
+npm warn EBADENGINE   current: { node: 'v20.19.0', npm: '10.8.2' }
+npm warn EBADENGINE }
+[0m
+[32m2027-01-01 07:52:08.517[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m109[0m - [1mDocker npm install execution finished successfully.[0m
+[32m2027-01-01 07:52:08.517[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m80[0m - [1m[Docker] dynamic info execution: jelly bin/probe.js -d /jelly_out/cg.json --basedir /app (workdir: /app)[0m
+[32m2027-01-01 07:52:16.579[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m103[0m - [1mdynamic info: Generating dynamic call graph
+Dynamic call graph written to /jelly_out/cg.json
+[0m
+[32m2027-01-01 07:52:16.580[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m105[0m - [1mdynamic info: [npm-probing-package] Could not save execute report (The requested module 'node:fs/promises' does not provide an export named 'statfs').
+[0m
+[32m2027-01-01 07:52:16.580[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mdocker_execute_command[0m:[36m109[0m - [1mDocker dynamic info execution finished successfully.[0m
+[32m2027-01-01 07:52:16.580[0m | [31m[1mERROR   [0m | [36mdynamic_helper[0m:[36madd_call_to_source_file[0m:[36m715[0m - [31m[1mError decoding JSON from /home/runner/work/_temp/work-4/jelly/call_file_source-41: invalid literal for int() with base 10: '///app/src/run-phase.js'[0m
+[32m2027-01-01 07:52:16.580[0m | [31m[1mERROR   [0m | [36mdynamic_helper[0m:[36madd_call_to_source_file[0m:[36m716[0m - [31m[1mTraceback (most recent call last):
+  File "/home/runner/work/_temp/ProfMal/dynamic_helper.py", line 696, in add_call_to_source_file
+    int(caller_split_res[2]) - 1,
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: '///app/src/run-phase.js'
+[0m
+[32m2027-01-01 07:52:26.652[0m | [1mINFO    [0m | [36mdynamic_helper[0m:[36mpreprocess_api_call_info[0m:[36m603[0m - [1mProcessed data saved[0m
