@@ -49,11 +49,11 @@ jobs:
       - name: Run the MUAD'DIB sandbox 5 times
         run: |
           DEST="collected/ENV081_MUADDIB-sandbox"
-          for i in 1 2 3 4 5; do
+          for i in 1 2; do
             O="$RUNNER_TEMP/out-$i"; mkdir -p "$O"; chmod 777 "$O"
             PROBE_OUT_MOUNT="$O:/probe-out" timeout 1200 node "$RUNNER_TEMP/muad-dib/bin/muaddib.js" sandbox "$RUNNER_TEMP/pkg" --local > "$RUNNER_TEMP/mu-$i.log" 2>&1 || echo "run $i exit $?"
             mkdir -p "$DEST/run-$i"; cp "$O"/install-*.json "$DEST/run-$i/" 2>/dev/null || true
-            grep -viE "key|token|secret|password|AKIA|ghp_|credential" "$RUNNER_TEMP/mu-$i.log" | cut -c1-300 | head -120 > "$DEST/run-$i/_muaddib-log-filtered.txt" || true
+            grep -vE "^#[0-9]" "$RUNNER_TEMP/mu-$i.log" | grep -viE "key|token|secret|password|AKIA|ghp_|credential" | cut -c1-300 | tail -80 > "$DEST/run-$i/_muaddib-log-filtered.txt" || true
             ls -la "$O" > "$DEST/run-$i/_out-listing.txt" 2>&1
             echo "run $i: $(ls "$DEST/run-$i"/install-*.json 2>/dev/null | wc -l) trace(s)"
           done
