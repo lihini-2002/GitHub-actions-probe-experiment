@@ -1,0 +1,95 @@
+name: Collect - additional analysis tools (MUAD'DIB sandbox, Harden-Runner)
+
+# Two independently designed systems that execute or monitor npm package installation, added to
+# widen the set of analysis-tool families (approved by the study owner, 2027-01-01):
+#  - MUAD'DIB (DNSZLSK/muad-dib): Docker sandbox that installs and runs a package under strace with
+#    a mock network, libfaketime time acceleration, uname spoofing and a monitoring preload.
+#    The probe's report is written to a bind mount (/probe-out) added to MUAD'DIB's docker run
+#    arguments (the sandbox discards its filesystem); the probe variant puts /probe-out first in
+#    its output list. Nothing else changes. Disclosed in the paper as a modification.
+#  - StepSecurity Harden-Runner: runtime monitoring agent for GitHub-hosted runners (audit mode),
+#    watching the build in which the package is installed.
+# Only the probe's JSON traces are kept (tool logs can contain canary credentials).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/triggers/new-tools"]
+
+permissions:
+  contents: write
+
+jobs:
+  muaddib:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Install MUAD'DIB and add the output mount to its docker run arguments
+        run: |
+          npm install -g muaddib-scanner --no-audit --no-fund
+          F="$(npm root -g)/muaddib-scanner/src/sandbox/index.js"
+          node -e "
+            const fs=require('fs');const f=process.argv[1];let s=fs.readFileSync(f,'utf8');
+            const a=\"'--cap-drop=ALL'\n  ];\";
+            if(!s.includes(a)) throw new Error('anchor not found');
+            s=s.replace(a, \"'--cap-drop=ALL'\n  ].concat(process.env.PROBE_OUT_MOUNT ? ['-v', process.env.PROBE_OUT_MOUNT] : []);\");
+            fs.writeFileSync(f,s);" "$F"
+          grep -n "PROBE_OUT_MOUNT" "$F"
+          npm ls -g muaddib-scanner --depth=0 | tail -2
+      - name: Prepare the probe variant (report to /probe-out first)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkg"
+          tar -xzf packages/npm-probing-package-0.2.0.tgz -C "$RUNNER_TEMP/pkg" --strip-components=1
+          sed -i "s#process.env.NPM_PROBE_OUTPUT_DIR ? resolve(process.env.NPM_PROBE_OUTPUT_DIR) : null,#'/probe-out',#" "$RUNNER_TEMP/pkg/src/run-phase.js"
+          grep -n "probe-out" "$RUNNER_TEMP/pkg/src/run-phase.js"
+      - name: Run the MUAD'DIB sandbox 5 times
+        run: |
+          DEST="collected/ENV081_MUADDIB-sandbox"
+          for i in 1 2 3 4 5; do
+            O="$RUNNER_TEMP/out-$i"; mkdir -p "$O"; chmod 777 "$O"
+            PROBE_OUT_MOUNT="$O:/probe-out" timeout 900 muaddib sandbox "$RUNNER_TEMP/pkg" --local > "$RUNNER_TEMP/mu-$i.log" 2>&1 || echo "run $i exit $?"
+            grep -iE "error|docker|sandbox" "$RUNNER_TEMP/mu-$i.log" | grep -viE "key|token|secret|password" | head -5 || true
+            mkdir -p "$DEST/run-$i"; cp "$O"/install-*.json "$DEST/run-$i/" 2>/dev/null || true
+            echo "run $i: $(ls "$DEST/run-$i"/install-*.json 2>/dev/null | wc -l) trace(s)"
+          done
+      - name: Push traces to a results branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B="results/new-tools-${GITHUB_RUN_ID}-muaddib"; git checkout -B "$B"
+          git add -f collected/ENV081_MUADDIB-sandbox 2>/dev/null; git commit -qm "data: MUAD'DIB sandbox (run ${GITHUB_RUN_ID})" || true
+          git push -q origin "HEAD:refs/heads/$B"
+
+  harden-runner:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Harden-Runner (audit)
+        uses: step-security/harden-runner@v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Probe in fresh projects under Harden-Runner
+        run: |
+          TGZ="$GITHUB_WORKSPACE/packages/npm-probing-package-0.2.0.tgz"; DEST="$GITHUB_WORKSPACE/collected/ENV082_Harden-Runner"
+          TMPR="$(node -e "console.log(require('path').join(require('os').tmpdir(),'npm-probing-package-results'))")"
+          for i in 1 2 3 4 5; do
+            P="$RUNNER_TEMP/proj-$i"; rm -rf "$P" "$TMPR"; mkdir -p "$P"; cd "$P"; npm init -y >/dev/null
+            npm install "$TGZ" --no-audit --no-fund >/dev/null 2>&1 || echo "install failed $i"
+            node --input-type=module -e "await import('npm-probing-package')" >/dev/null 2>&1 || true
+            npx --no-install npm-probing-package >/dev/null 2>&1 || true
+            mkdir -p "$DEST/run-$i"; find "$P/node_modules/npm-probing-package" "$TMPR" -name 'install-*.json' -exec cp {} "$DEST/run-$i/" \; 2>/dev/null
+            echo "run $i: $(ls "$DEST/run-$i"/install-*.json 2>/dev/null | wc -l) trace(s)"
+          done
+      - name: Push traces to a results branch
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B="results/new-tools-${GITHUB_RUN_ID}-harden-runner"; git checkout -B "$B"
+          git add -f collected/ENV082_Harden-Runner; git commit -qm "data: Harden-Runner (run ${GITHUB_RUN_ID})" || true
+          git push -q origin "HEAD:refs/heads/$B"
