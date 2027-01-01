@@ -1,0 +1,120 @@
+[SANDBOX] Building Docker image...
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 2.59kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/node:24-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd
+#2 ...
+
+#3 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/node:24-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd
+#2 DONE 0.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 115.35kB done
+#5 DONE 0.0s
+
+#6 [ 1/16] FROM docker.io/library/node:24-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd
+#6 resolve docker.io/library/node:24-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd done
+#6 extracting sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4
+#6 extracting sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4 0.1s done
+#6 sha256:7e2a5e2761f53b694faaee16c5ad1e400cb41224f693337aac52e74bee3b2f65 20.97MB / 52.52MB 0.2s
+#6 sha256:57eb903fc7a4b0006b1253f877823b15c51433ccd41a20392812682211c46a6c 0B / 1.26MB 0.2s
+#6 sha256:21af007bacf625b557dda6dbce062088808612be54a955980b3d8efb8ea7d082 0B / 448B 0.2s
+#6 sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd 3.87kB / 3.87kB done
+#6 sha256:4ba75f835bb8802193e4c114572113d4b26f95f6f094f4b5229d2a77773e0afc 1.72kB / 1.72kB done
+#6 sha256:91d56b2d4e1cf23103d90b0b024c1f489c288f9c3aba1042dd7279503b367de6 6.52kB / 6.52kB done
+#6 sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4 3.85MB / 3.85MB 0.1s done
+#6 sha256:7e2a5e2761f53b694faaee16c5ad1e400cb41224f693337aac52e74bee3b2f65 52.52MB / 52.52MB 0.3s done
+#6 sha256:57eb903fc7a4b0006b1253f877823b15c51433ccd41a20392812682211c46a6c 1.26MB / 1.26MB 0.2s done
+#6 sha256:21af007bacf625b557dda6dbce062088808612be54a955980b3d8efb8ea7d082 448B / 448B 0.2s done
+#6 extracting sha256:7e2a5e2761f53b694faaee16c5ad1e400cb41224f693337aac52e74bee3b2f65
+#6 extracting sha256:7e2a5e2761f53b694faaee16c5ad1e400cb41224f693337aac52e74bee3b2f65 1.2s done
+#6 extracting sha256:57eb903fc7a4b0006b1253f877823b15c51433ccd41a20392812682211c46a6c
+#6 extracting sha256:57eb903fc7a4b0006b1253f877823b15c51433ccd41a20392812682211c46a6c 0.0s done
+#6 extracting sha256:21af007bacf625b557dda6dbce062088808612be54a955980b3d8efb8ea7d082 done
+#6 DONE 2.0s
+
+#7 [ 2/16] RUN apk add --no-cache strace curl tcpdump coreutils findutils jq iptables libfaketime openssl
+#7 0.442 ( 1/36) Upgrading libcrypto3 (3.5.7-r0 -> 3.5.10-r0)
+#7 0.474 ( 2/36) Upgrading libssl3 (3.5.7-r0 -> 3.5.10-r0)
+#7 0.482 ( 3/36) Installing coreutils-env (9.11-r0)
+#7 0.485 ( 4/36) Installing coreutils-fmt (9.11-r0)
+#7 0.489 ( 5/36) Installing coreutils-sha512sum (9.11-r0)
+#7 0.492 ( 6/36) Installing acl-libs (2.3.2-r1)
+#7 0.495 ( 7/36) Installing libattr (2.5.2-r2)
+#7 0.498 ( 8/36) Installing skalibs-libs (2.15.0.0-r0)
+#7 0.503 ( 9/36) Installing utmps-libs (0.1.3.3-r0)
+#7 0.506 (10/36) Installing coreutils (9.11-r0)
+#7 0.524 (11/36) Installing brotli-libs (1.2.1-r0)
+#7 0.533 (12/36) Installing c-ares (1.34.9-r0)
+#7 0.537 (13/36) Installing libunistring (1.4.2-r0)
+#7 0.548 (14/36) Installing libidn2 (2.3.8-r0)
+#7 0.551 (15/36) Installing nghttp2-libs (1.70.0-r0)
+#7 0.555 (16/36) Installing libpsl (0.21.5-r3)
+#7 0.557 (17/36) Installing zstd-libs (1.6.0-r1)
+#7 0.564 (18/36) Installing libcurl (8.23.0-r0)
+#7 0.571 (19/36) Installing curl (8.23.0-r0)
+#7 0.575 (20/36) Installing findutils (4.10.0-r1)
+#7 0.580 (21/36) Installing libmnl (1.0.5-r2)
+#7 0.584 (22/36) Installing libnftnl (1.3.1-r0)
+#7 0.588 (23/36) Installing libxtables (1.8.13-r0)
+#7 0.591 (24/36) Installing iptables (1.8.13-r0)
+#7 0.615 (25/36) Installing oniguruma (6.9.10-r0)
+#7 0.621 (26/36) Installing jq (1.8.2-r0)
+#7 0.627 (27/36) Installing libfaketime (0.9.14-r0)
+#7 0.632 (28/36) Installing openssl (3.5.10-r0)
+#7 0.639 (29/36) Installing libelf (0.195-r0)
+#7 0.646 (30/36) Installing libbz2 (1.0.8-r6)
+#7 0.650 (31/36) Installing musl-fts (1.2.7-r7)
+#7 0.654 (32/36) Installing xz-libs (5.8.5-r0)
+#7 0.658 (33/36) Installing libdw (0.195-r0)
+#7 0.669 (34/36) Installing strace (6.19-r1)
+#7 0.680 (35/36) Installing libpcap (1.10.7-r0)
+#7 0.688 (36/36) Installing tcpdump (4.99.6-r1)
+#7 0.699 Executing busybox-1.37.0-r31.trigger
+#7 0.706 OK: 24.8 MiB in 52 packages
+#7 DONE 0.8s
+
+#8 [ 3/16] RUN adduser -D sandboxuser
+#8 DONE 0.1s
+
+#9 [ 4/16] WORKDIR /sandbox
+#9 DONE 0.0s
+
+#10 [ 5/16] RUN chown sandboxuser:sandboxuser /sandbox
+#10 DONE 0.1s
+
+#11 [ 6/16] COPY sandbox-runner.sh /sandbox/
+#11 DONE 0.0s
+
+#12 [ 7/16] COPY npm-missing.js /opt/npm-missing.js
+#12 DONE 0.0s
+
+#13 [ 8/16] COPY runner-step.sh /opt/runner-step
+#13 DONE 0.0s
+
+#14 [ 9/16] RUN sed -i 's/\r$//' /sandbox/sandbox-runner.sh /opt/runner-step && chmod +x /sandbox/sandbox-runner.sh && chmod 0555 /opt/runner-step
+#14 DONE 0.1s
+
+#15 [10/16] COPY preload.js /opt/node_setup.js
+#15 DONE 0.0s
+
+#16 [11/16] COPY mock-network.js /opt/mock-network.js
+#16 DONE 0.0s
+
+#17 [12/16] COPY bin-pick.js /opt/bin_pick.js
+#17 DONE 0.0s
+
+#18 [13/16] COPY bin-start.js /opt/bin_setup.js
+#18 DONE 0.0s
+
+#19 [14/16] RUN chmod 0755 /sandbox/sandbox-runner.sh && chmod 0444 /opt/node_setup.js /opt/mock-network.js /opt/npm-missing.js /opt/bin_pick.js /opt/bin_setup.js
+#19 DONE 0.1s
