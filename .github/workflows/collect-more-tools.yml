@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   packagehunter-recon:
+    if: false   # done in run 53106866845
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -57,20 +58,23 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - name: Fetch ProfMal and its released dynamic image
+        shell: bash {0}
         run: |
-          git clone -q --depth 1 https://github.com/yiheng98/ProfMal.git "$RUNNER_TEMP/ProfMal"
-          echo "ProfMal commit: $(git -C "$RUNNER_TEMP/ProfMal" rev-parse HEAD)"
-          pip install -q gdown docker==7.1.0 loguru==0.7.3 PyYAML==6.0.2 networkx==3.4.2 tree-sitter==0.22.2 tree-sitter-javascript==0.21.2 tqdm psutil pydot==3.0.4 pandas regex
-          sudo mkdir -p /mnt/pm && sudo chown "$(id -u)" /mnt/pm
-          gdown --fuzzy "https://drive.google.com/file/d/1fvZYUHKmq6NLSRxxqY_AtchxKKBaGAZa/view" -O /mnt/pm/dynamic_env.tar
-          ls -la /mnt/pm
-          sha256sum /mnt/pm/dynamic_env.tar | tee "$RUNNER_TEMP/image-sha256.txt"
-          docker load -i /mnt/pm/dynamic_env.tar | tee "$RUNNER_TEMP/load.txt"
-          rm -f /mnt/pm/dynamic_env.tar
-          IMG=$(grep -oE "Loaded image( ID)?: \S+" "$RUNNER_TEMP/load.txt" | awk '{print $NF}' | head -1)
-          docker tag "$IMG" dynamic_env:latest || true
-          docker images
-          df -h /
+          D="$GITHUB_WORKSPACE/collected/ENV083_ProfMal"; mkdir -p "$D"; L="$D/_fetch.log"
+          { set -x
+            git clone -q --depth 1 https://github.com/yiheng98/ProfMal.git "$RUNNER_TEMP/ProfMal"; echo "clone exit $?"
+            echo "ProfMal commit: $(git -C "$RUNNER_TEMP/ProfMal" rev-parse HEAD)"
+            pip install -q gdown docker==7.1.0 loguru==0.7.3 PyYAML==6.0.2 networkx==3.4.2 tree-sitter==0.22.2 tree-sitter-javascript==0.21.2 tqdm psutil pydot==3.0.4 pandas regex; echo "pip exit $?"
+            sudo mkdir -p /mnt/pm && sudo chown "$(id -u)" /mnt/pm
+            gdown --fuzzy "https://drive.google.com/file/d/1fvZYUHKmq6NLSRxxqY_AtchxKKBaGAZa/view" -O /mnt/pm/dynamic_env.tar; echo "gdown exit $?"
+            ls -la /mnt/pm; file /mnt/pm/dynamic_env.tar; head -c 300 /mnt/pm/dynamic_env.tar | strings | head
+            sha256sum /mnt/pm/dynamic_env.tar | tee "$RUNNER_TEMP/image-sha256.txt"
+            docker load -i /mnt/pm/dynamic_env.tar | tee "$RUNNER_TEMP/load.txt"; echo "load exit ${PIPESTATUS[0]}"
+            rm -f /mnt/pm/dynamic_env.tar
+            IMG=$(grep -oE "Loaded image( ID)?: \S+" "$RUNNER_TEMP/load.txt" | awk '{print $NF}' | head -1)
+            docker tag "$IMG" dynamic_env:latest; docker images; df -h /
+          } > "$L" 2>&1
+          tail -40 "$L"
       - name: Run ProfMal's dynamic step on the probe (5 repetitions)
         shell: bash {0}
         run: |
@@ -116,5 +120,5 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           B="results/more-tools-${GITHUB_RUN_ID}-profmal"; git checkout -B "$B"
-          git add -f collected/ENV083_ProfMal 2>/dev/null; git commit -qm "data: ProfMal (run ${GITHUB_RUN_ID})" || true
+          git add -f collected/ENV083_ProfMal 2>/dev/null || true; git commit -qm "data: ProfMal (run ${GITHUB_RUN_ID})" || true
           git push -q origin "HEAD:refs/heads/$B"
