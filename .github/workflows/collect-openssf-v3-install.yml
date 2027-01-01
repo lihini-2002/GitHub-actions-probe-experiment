@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   openssf-v3-install:
@@ -77,12 +78,30 @@ jobs:
 
       - name: Push recovered traces to a results branch
         if: always()
+        continue-on-error: true
         run: |
           set -x
+          exec > >(tee "$RUNNER_TEMP/push.log") 2>&1
           git status --short | head -20
+          du -sh collected/openssf-v3-install/* || true
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "results/openssf-v3-install-${GITHUB_RUN_ID}"
           find collected -size +50M -print -delete
           git add -f collected/openssf-v3-install
           git commit -m "collect: OpenSSF v3 install-phase traces (run ${GITHUB_RUN_ID})" || echo "nothing to commit"
           git push origin "HEAD:refs/heads/results/openssf-v3-install-${GITHUB_RUN_ID}"
+
+      - name: Fallback - post traces and diagnostics to an issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          body="$RUNNER_TEMP/diag.md"
+          { echo "OpenSSF v3 install run ${GITHUB_RUN_ID}"; echo '```'; tail -n 60 "$RUNNER_TEMP/push.log" 2>/dev/null; echo; find collected/openssf-v3-install -type f | head -50; for f in collected/openssf-v3-install/*/run-*/_sizes.txt; do echo "== $f"; cat "$f"; done; echo '```'; } > "$body"
+          num=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "openssf-v3-install ${GITHUB_RUN_ID}" --body-file "$body" | grep -o '[0-9]*$')
+          for f in collected/openssf-v3-install/*/run-*/install-*.json; do
+            [ -f "$f" ] || continue
+            { echo "TRACE $(basename "$(dirname "$f")")/$(basename "$f")"; gzip -9c "$f" | base64 -w0; } > "$RUNNER_TEMP/c.txt"
+            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/c.txt" || true
+          done
