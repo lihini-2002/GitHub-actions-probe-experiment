@@ -1,0 +1,85 @@
+name: Collect - OpenSSF v3 install phase (file-write capture)
+
+# Recovers the v3 probe's INSTALL-phase trace from OpenSSF Package Analysis, which the stdout probe
+# variant (collect-scanners-v3-gha.yml) could not capture. Same recipe as the v2 run that did
+# capture postinstall traces (openssf-package-analysis.yml): the main probe writes its report to a
+# file; the analysis image is rebuilt with runsc --strace-log-size=1048576 so whole write() buffers
+# are recorded; the report is reassembled from OpenSSF's file-write results. The package under
+# analysis is unchanged. Runs RUNS times and commits the recovered traces to collected/.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/triggers/openssf-v3-install"]
+
+permissions:
+  contents: write
+
+jobs:
+  openssf-v3-install:
+    runs-on: ubuntu-24.04
+    env:
+      RUNS: "5"
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+
+      - name: Check the committed v3 probe tarball
+        run: |
+          tar -xzO -f packages/npm-probing-package-0.2.0.tgz package/src/collect.js | grep -q 'schemaVersion: 3' \
+            && echo "probe tarball is schemaVersion 3"
+
+      - name: Clone OpenSSF Package Analysis
+        run: |
+          git clone --depth 1 https://github.com/ossf/package-analysis.git
+          echo "OpenSSF commit: $(git -C package-analysis rev-parse HEAD)"
+
+      - name: Build analysis image with larger strace capture limit
+        run: |
+          docker build -t gcr.io/ossf-malware-analysis/analysis - <<'DOCKERFILE'
+          FROM gcr.io/ossf-malware-analysis/analysis
+          RUN sed -i 's#exec "$BIN" "$@"#exec "$BIN" --strace-log-size=1048576 "$@"#' /usr/local/bin/runsc_compat.sh \
+            && grep -n 'strace-log-size' /usr/local/bin/runsc_compat.sh
+          DOCKERFILE
+
+      - name: Run OpenSSF dynamic analysis RUNS times and reassemble reports
+        run: |
+          set -uo pipefail
+          OUTROOT="$GITHUB_WORKSPACE/collected/openssf-v3-install/${GITHUB_RUN_ID}"
+          for i in $(seq 1 "$RUNS"); do
+            nn=$(printf %02d "$i"); RD="$RUNNER_TEMP/openssf-$nn"; mkdir -p "$RD"/{results,static,writes,pkg,logs,strace}
+            ( cd package-analysis
+              RESULTS_DIR="$RD/results" STATIC_RESULTS_DIR="$RD/static" FILE_WRITE_RESULTS_DIR="$RD/writes" \
+              ANALYZED_PACKAGES_DIR="$RD/pkg" LOGS_DIR="$RD/logs" STRACE_LOGS_DIR="$RD/strace" \
+              scripts/run_analysis.sh -nointeractive -mode dynamic -ecosystem npm \
+                -package npm-probing-package -local "$GITHUB_WORKSPACE/packages/npm-probing-package-0.2.0.tgz" \
+                </dev/null > "$RD/run.log" 2>&1 ) || echo "::warning::openssf run $nn exited nonzero"
+            OUT="$OUTROOT/run-$nn"; mkdir -p "$OUT"
+            if [ -f "$RD/writes/write_buffers_.zip" ] && [ -f "$RD/writes/results.json" ]; then
+              unzip -o -q "$RD/writes/write_buffers_.zip" -d "$RD/writes/buffers"
+              node scripts/reassemble-probe.mjs "$RD/writes/results.json" "$RD/writes/buffers" "$OUT" || true
+            else
+              echo "::warning::run $nn: no file-write results"
+            fi
+            cp "$RD/run.log" "$OUT/_openssf-run.log"
+            echo "run $nn: $(ls "$OUT"/install-*.json 2>/dev/null | wc -l) trace(s)"
+            for f in "$OUT"/install-*.json; do [ -f "$f" ] && node -e "const d=require('$f');console.log('   ',require('path').basename('$f'),'phase=',d.phase,'schema=',d.schemaVersion)"; done
+          done
+          cat > "$OUTROOT/_run-metadata.json" <<META
+          {"experiment":"openssf-v3-install-phase","run_id":"${GITHUB_RUN_ID}","runner":"GitHub-hosted ubuntu-24.04",
+           "scanner":"OpenSSF Package Analysis (dynamic)","modified_from_stock":true,
+           "modification":"runsc strace-log-size raised to 1048576 bytes to capture full write() buffers",
+           "package":"npm-probing-package 0.2.0 (schemaVersion 3), local tarball"}
+          META
+
+      - name: Commit recovered traces (rebase-retry)
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add collected/openssf-v3-install
+          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
+          git commit -m "collect: OpenSSF v3 install-phase traces (run ${GITHUB_RUN_ID})"
+          for i in 1 2 3 4 5; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep $((i*5)); done
+          exit 1
