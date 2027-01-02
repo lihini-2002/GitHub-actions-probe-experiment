@@ -1,0 +1,11 @@
+cell=ptrace-off-persistent-r4
+ImageOS=ubuntu24 ImageVersion=20261129.29.1
+runner=GitHub Actions 1000000653
+7.0.0-1020-azure
+v22.23.5
+10.9.9
+pmg: 
+strace -- version 6.8
+uptime_s=692
+prior_installs_ok=10
+home_npm_entries=187
