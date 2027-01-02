@@ -1,0 +1,99 @@
+name: Collect - Paired factorial (analysis on/off x lifecycle fresh/persistent)
+
+# Reviewer request (RQ2): vary one factor at a time with everything else fixed.
+#   mech      : harden (Harden-Runner audit), pmg (PMG Landlock sandbox), ptrace (strace -f, the
+#               mechanism Packj's tracing mode and LATCH use; a stand-in, not those tools)
+#   analysis  : off / on   (the ONLY difference between arms is whether the mechanism is active)
+#   lifecycle : fresh      = probe is the first package installed on the runner
+#               persistent = probe is installed after ten ordinary packages on the same runner,
+#                            each under the same mechanism, as on a worker reused across packages
+# Held constant in every cell: runner label ubuntu-24.04 x86-64, Node 22, the same setup steps
+# (PMG and strace installed, userns sysctl relaxed, in every arm), the same probe tarball and the
+# same install command, install phase only. Deployment type (dedicated vs ordinary) cannot be varied
+# here: every cell is a GitHub-hosted runner.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/triggers/paired-factorial"]
+
+permissions:
+  contents: write
+
+jobs:
+  cell:
+    name: ${{ matrix.mech }}-${{ matrix.analysis }}-${{ matrix.lifecycle }}-r${{ matrix.rep }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        mech: [harden, pmg, ptrace]
+        analysis: ["off", "on"]
+        lifecycle: [fresh, persistent]
+        rep: [1, 2, 3, 4]
+    env:
+      PMG_DISABLE_TELEMETRY: "true"
+      CELL: ${{ matrix.mech }}-${{ matrix.analysis }}-${{ matrix.lifecycle }}-r${{ matrix.rep }}
+    steps:
+      - name: Harden-Runner (audit) - only in the harden/on arm
+        if: matrix.mech == 'harden' && matrix.analysis == 'on'
+        uses: step-security/harden-runner@v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Identical setup in every arm
+        shell: bash
+        run: |
+          npm install -g @safedep/pmg --no-audit --no-fund >/dev/null 2>&1 || echo "pmg install failed"
+          sudo apt-get update -qq >/dev/null && sudo apt-get install -y -qq strace >/dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null || true
+          mkdir -p out
+          { echo "cell=$CELL"; echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"; echo "runner=$RUNNER_NAME";
+            uname -r; node -v; npm -v; echo "pmg: $(pmg version 2>&1 | head -1)"; strace -V | head -1;
+            echo "uptime_s=$(cut -d. -f1 /proc/uptime)"; } > out/meta.txt
+      - name: Run installs
+        shell: bash {0}
+        env:
+          MECH: ${{ matrix.mech }}
+          ANALYSIS: ${{ matrix.analysis }}
+          LIFECYCLE: ${{ matrix.lifecycle }}
+        run: |
+          TGZ="$GITHUB_WORKSPACE/packages/npm-probing-package-0.2.0.tgz"
+          wrap () { # run "$@" under the mechanism when analysis is on
+            if [ "$ANALYSIS" = on ] && [ "$MECH" = pmg ]; then pmg --sandbox "$@"
+            elif [ "$ANALYSIS" = on ] && [ "$MECH" = ptrace ]; then strace -f -e trace=none -o /dev/null "$@"
+            else "$@"; fi
+          }
+          if [ "$LIFECYCLE" = persistent ]; then
+            n=0
+            for p in lodash@4.17.21 express@4.21.2 chalk@5.3.0 react@18.3.1 typescript@5.6.3 \
+                     axios@1.7.9 commander@12.1.0 debug@4.3.7 uuid@10.0.0 semver@7.6.3; do
+              d="$RUNNER_TEMP/prior-$p"; mkdir -p "$d"; cd "$d"; npm init -y >/dev/null
+              wrap npm install "$p" --no-audit --no-fund >/dev/null 2>&1 && n=$((n+1))
+            done
+            echo "prior_installs_ok=$n" >> "$GITHUB_WORKSPACE/out/meta.txt"
+            echo "home_npm_entries=$(find ~/.npm/_cacache/index-v5 -type f 2>/dev/null | wc -l)" >> "$GITHUB_WORKSPACE/out/meta.txt"
+          fi
+          for i in 1 2 3; do
+            P="$RUNNER_TEMP/probe-$i"; rm -rf "$P"; mkdir -p "$P/out" "$P/.npmcache"
+            printf '{"name":"app-%s","version":"1.0.0","private":true}\n' "$i" > "$P/package.json"
+            ( cd "$P" && NPM_PROBE_OUTPUT_DIR="$P/out" NPM_CONFIG_CACHE="$P/.npmcache" \
+                wrap npm install "$TGZ" --no-audit --no-fund >/dev/null 2>&1 ) || echo "probe install $i failed"
+            mkdir -p "$GITHUB_WORKSPACE/out/run-$i"; cp "$P/out"/install-*.json "$GITHUB_WORKSPACE/out/run-$i/" 2>/dev/null
+            echo "run $i: $(ls "$GITHUB_WORKSPACE/out/run-$i" | wc -l) trace(s)"
+          done
+          cat "$GITHUB_WORKSPACE/out/meta.txt"
+      - name: Push to a results branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B="results/paired-${GITHUB_RUN_ID}-${CELL}"; git checkout -qB "$B"
+          mkdir -p "collected/paired/$CELL"; cp -r out/* "collected/paired/$CELL/"
+          git add -f collected/paired; git commit -qm "data: paired factorial $CELL (run ${GITHUB_RUN_ID})" || true
+          for i in 1 2 3 4 5; do git push -q origin "HEAD:refs/heads/$B" && break; sleep 5; done
