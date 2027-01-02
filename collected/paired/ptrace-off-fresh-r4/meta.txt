@@ -1,0 +1,9 @@
+cell=ptrace-off-fresh-r4
+ImageOS=ubuntu24 ImageVersion=20261129.29.1
+runner=GitHub Actions 1000000649
+7.0.0-1018-aws
+v22.23.5
+10.9.9
+pmg: 
+strace -- version 6.8
+uptime_s=124
